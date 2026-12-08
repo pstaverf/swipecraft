@@ -3,7 +3,7 @@ import { log } from "../kernel/logger";
 
 export const AIR = "minecraft:air";
 
-export const revertPlacement = (player: Player, block: Block): boolean => {
+export const rp2 = (player: Player, block: Block): boolean => {
   const typeId = block.typeId;
   if (typeId === AIR) return false;
   try {
@@ -13,8 +13,8 @@ export const revertPlacement = (player: Player, block: Block): boolean => {
     return false;
   }
   try {
-    const inventory = player.getComponent("minecraft:inventory");
-    if (inventory?.container) inventory.container.addItem(new ItemStack(typeId, 1));
+    const inve = player.getComponent("minecraft:inventory");
+    if (inve?.container) inve.container.addItem(new ItemStack(typeId, 1));
   } catch {
     return true;
   }

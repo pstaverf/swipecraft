@@ -1,24 +1,24 @@
 import { Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { audit, notifyAdmins } from "../security/audit";
-import { META_KEYS, REFERRALS } from "./config";
-import { allMeta, getMeta, markDirty, peekMeta } from "./balances";
-import { grantKeys, metaOf, mintToId } from "./economy";
+import { lwj, swj } from "../kernel/store";
+import { audit, na } from "../security/audit";
+import { mk2, refe } from "./config";
+import { am, gm2, md3, pm3 } from "./balances";
+import { gk, metaOf, mti } from "./economy";
 import "./messages";
-import type { ReferralLogRow, ReferralRow } from "../types/domain";
+import type { rlr, rr2 } from "../types/domain";
 
-const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
+const alph = "abcdefghjkmnpqrstuvwxyz23456789";
+const hm2 = 3_600_000;
+const dm2 = 86_400_000;
 
-let codes: Record<string, ReferralRow> = {};
-let logRows: ReferralLogRow[] = [];
+let code2: Record<string, rr2> = {};
+let lr4: rlr[] = [];
 let dirty = false;
 
-const dayIndex = (): number => Math.floor(Date.now() / DAY_MS);
-const monthIndex = (): number => {
+const di4 = (): number => Math.floor(Date.now() / dm2);
+const mi = (): number => {
   const now = new Date();
   return now.getFullYear() * 12 + now.getMonth();
 };
@@ -32,240 +32,240 @@ const hash = (value: string): number => {
   return acc >>> 0;
 };
 
-const encode = (seed: number, length: number): string => {
+const enco = (seed: number, length: number): string => {
   let value = seed;
   let out = "";
   for (let index = 0; index < length; index += 1) {
     value = Math.imul(value, 1103515245) + 12345;
-    out += ALPHABET[(value >>> 13) % ALPHABET.length];
+    out += alph[(value >>> 13) % alph.length];
   }
   return out;
 };
 
-const pushRow = (kind: ReferralLogRow["kind"], referrer: string, referee: string, detail: string): void => {
-  logRows.push({ t: Date.now(), kind, referrer, referee, detail });
-  if (logRows.length > REFERRALS.logMax) logRows = logRows.slice(-REFERRALS.logMax);
+const pr8 = (kind: rlr["kind"], referrer: string, referee: string, detail: string): void => {
+  lr4.push({ t: Date.now(), kind, referrer, referee, detail });
+  if (lr4.length > refe.logMax) lr4 = lr4.slice(-refe.logMax);
   dirty = true;
 };
 
-const persist = (force = false): void => {
+const pers = (force = false): void => {
   if (!dirty && !force) return;
-  saveWorldJson(META_KEYS.refCodes, codes);
-  saveWorldJson(META_KEYS.refLog, logRows);
+  swj(mk2.refCodes, code2);
+  swj(mk2.refLog, lr4);
   dirty = false;
 };
 
-export const loadReferrals = (): number => {
-  const storedCodes = loadWorldJson<Record<string, ReferralRow> | undefined>(META_KEYS.refCodes, undefined);
-  if (storedCodes && typeof storedCodes === "object") {
-    codes = {};
-    for (const [code, row] of Object.entries(storedCodes)) {
+export const lr2 = (): number => {
+  const sc = lwj<Record<string, rr2> | undefined>(mk2.refCodes, undefined);
+  if (sc && typeof sc === "object") {
+    code2 = {};
+    for (const [code, row] of Object.entries(sc)) {
       if (!row || typeof row !== "object" || typeof row.playerId !== "string") continue;
-      codes[code] = { code, playerId: row.playerId, name: String(row.name ?? "") };
+      code2[code] = { code, playerId: row.playerId, name: String(row.name ?? "") };
     }
   }
-  const storedLog = loadWorldJson<ReferralLogRow[] | undefined>(META_KEYS.refLog, undefined);
-  logRows = Array.isArray(storedLog) ? storedLog.filter((row) => !!row && typeof row.t === "number").slice(-REFERRALS.logMax) : [];
-  return Object.keys(codes).length;
+  const sl = lwj<rlr[] | undefined>(mk2.refLog, undefined);
+  lr4 = Array.isArray(sl) ? sl.filter((row) => !!row && typeof row.t === "number").slice(-refe.logMax) : [];
+  return Object.keys(code2).length;
 };
 
-export const flushReferrals = (): void => {
-  persist();
+export const fr = (): void => {
+  pers();
 };
 
-const normalize = (value: string): string =>
+const norm = (value: string): string =>
   value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
     .split("")
-    .filter((char) => ALPHABET.includes(char))
+    .filter((char) => alph.includes(char))
     .join("")
     .slice(0, 12);
 
-const findByPlayer = (playerId: string): ReferralRow | undefined => {
-  for (const row of Object.values(codes)) {
+const fbp = (playerId: string): rr2 | undefined => {
+  for (const row of Object.values(code2)) {
     if (row.playerId === playerId) return row;
   }
   return undefined;
 };
 
-export const codeOf = (player: Player): string => {
+export const co9 = (player: Player): string => {
   const meta = metaOf(player);
-  const existing = findByPlayer(player.id);
-  if (existing) {
-    if (meta.refCode !== existing.code) {
-      meta.refCode = existing.code;
-      markDirty(player.id);
+  const exis = fbp(player.id);
+  if (exis) {
+    if (meta.refCode !== exis.code) {
+      meta.refCode = exis.code;
+      md3(player.id);
     }
-    return existing.code;
+    return exis.code;
   }
-  let candidate = encode(hash(player.id), REFERRALS.codeLength);
-  let guard = 0;
-  while (codes[candidate] !== undefined && codes[candidate].playerId !== player.id && guard < 40) {
-    guard += 1;
-    candidate = `${encode(hash(`${player.id}:${guard}`), REFERRALS.codeLength)}`;
+  let cand3 = enco(hash(player.id), refe.codeLength);
+  let guar = 0;
+  while (code2[cand3] !== undefined && code2[cand3].playerId !== player.id && guar < 40) {
+    guar += 1;
+    cand3 = `${enco(hash(`${player.id}:${guar}`), refe.codeLength)}`;
   }
-  if (Object.keys(codes).length >= REFERRALS.codesMax) {
+  if (Object.keys(code2).length >= refe.codesMax) {
     log.warn("ref", "лист кодов переполнен, новые коды не регистрируются");
     return "";
   }
-  codes[candidate] = { code: candidate, playerId: player.id, name: player.name };
+  code2[cand3] = { code: cand3, playerId: player.id, name: player.name };
   dirty = true;
-  persist(true);
-  meta.refCode = candidate;
+  pers(true);
+  meta.refCode = cand3;
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  return candidate;
+  md3(player.id);
+  return cand3;
 };
 
-export const resolveCode = (value: string): ReferralRow | undefined => codes[normalize(value)];
+export const rc6 = (value: string): rr2 | undefined => code2[norm(value)];
 
-const referrerMeta = (row: ReferralRow) => peekMeta(row.playerId);
+const rm2 = (row: rr2) => pm3(row.playerId);
 
-export const bindCode = (player: Player, value: string): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+export const bc6 = (player: Player, value: string): { ok: boolean; key: string; params?: Record<string, string | number> } => {
   const meta = metaOf(player);
-  const clean = normalize(value);
+  const clea2 = norm(value);
   if (meta.refBy.length > 0) return { ok: false, key: "ref.exists" };
-  if (Date.now() - meta.joinedAt > REFERRALS.bindWindowHours * HOUR_MS) {
-    return { ok: false, key: "ref.tooLate", params: { hours: Math.max(1, Math.round(REFERRALS.bindWindowHours)) } };
+  if (Date.now() - meta.joinedAt > refe.bindWindowHours * hm2) {
+    return { ok: false, key: "ref.tooLate", params: { hours: Math.max(1, Math.round(refe.bindWindowHours)) } };
   }
-  const row = codes[clean];
+  const row = code2[clea2];
   if (!row) return { ok: false, key: "ref.unknownCode" };
   if (row.playerId === player.id) return { ok: false, key: "ref.self" };
-  const inviter = referrerMeta(row);
-  if (!inviter) return { ok: false, key: "ref.unknownCode" };
-  if (inviter.banned) {
-    pushRow("reject", inviter.name, player.name, "приглашающий под ограничениями");
+  const invi = rm2(row);
+  if (!invi) return { ok: false, key: "ref.unknownCode" };
+  if (invi.banned) {
+    pr8("reject", invi.name, player.name, "приглашающий под ограничениями");
     return { ok: false, key: "ref.referrerBanned" };
   }
-  if (inviter.playSeconds < REFERRALS.minReferrerPlaySeconds || Date.now() - inviter.joinedAt < REFERRALS.minReferrerAgeDays * DAY_MS) {
-    pushRow("reject", inviter.name, player.name, "приглашающий слишком молодой");
+  if (invi.playSeconds < refe.minReferrerPlaySeconds || Date.now() - invi.joinedAt < refe.minReferrerAgeDays * dm2) {
+    pr8("reject", invi.name, player.name, "приглашающий слишком молодой");
     return { ok: false, key: "ref.referrerYoung" };
   }
   meta.refBy = row.playerId;
   meta.refBoundAt = Date.now();
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  pushRow("bind", inviter.name, player.name, `код ${clean}`);
-  persist(true);
-  audit("ref", "bind", player.name, `${inviter.name} (${clean})`);
-  const online = findOnline(row.playerId);
+  md3(player.id);
+  pr8("bind", invi.name, player.name, `код ${clea2}`);
+  pers(true);
+  audit("ref", "bind", player.name, `${invi.name} (${clea2})`);
+  const online = fo(row.playerId);
   if (online) {
     try {
       online.sendMessage(
         t(online, "ref.waiting", {
           name: player.name,
-          left: Math.max(0, Math.ceil((REFERRALS.rewardAfterSeconds - metaOf(player).playSeconds) / 3600)),
+          left: Math.max(0, Math.ceil((refe.rewardAfterSeconds - metaOf(player).playSeconds) / 3600)),
         }),
       );
     } catch (error) {
       log.debug("ref", `notify: ${String(error)}`);
     }
   }
-  return { ok: true, key: "ref.boundOk", params: { name: inviter.name } };
+  return { ok: true, key: "ref.boundOk", params: { name: invi.name } };
 };
 
-const findOnline = (playerId: string): Player | undefined => {
+const fo = (playerId: string): Player | undefined => {
   for (const player of world.getAllPlayers()) {
     if (player.id === playerId) return player;
   }
   return undefined;
 };
 
-export const referralSummary = (player: Player): string[] => {
+export const rs2 = (player: Player): string[] => {
   const meta = metaOf(player);
-  const invited = Object.values(allMeta()).filter((row) => row.refBy === player.id);
+  const invited = Object.values(am()).filter((row) => row.refBy === player.id);
   const rewarded = invited.filter((row) => row.refRewarded).length;
   const code = meta.refCode.length > 0 ? meta.refCode : "";
-  const hours = Math.round(REFERRALS.rewardAfterSeconds / 3600);
+  const hours = Math.round(refe.rewardAfterSeconds / 3600);
   const lines = [
     code.length > 0 ? t(player, "ref.my", { code }) : t(player, "ref.noCode"),
     t(player, "ref.body", { hours }),
     t(player, "ref.invited", { count: invited.length, rewarded }),
-    t(player, "ref.rewardToday", { today: meta.refDay === dayIndex() ? meta.refToday : 0, max: REFERRALS.maxRewardedPerDay }),
-    t(player, "ref.monthCoins", { coins: meta.refMonth === monthIndex() ? meta.refMonthCoins : 0, cap: REFERRALS.maxCoinsPerMonth }),
+    t(player, "ref.rewardToday", { today: meta.refDay === di4() ? meta.refToday : 0, max: refe.maxRewardedPerDay }),
+    t(player, "ref.monthCoins", { coins: meta.refMonth === mi() ? meta.refMonthCoins : 0, cap: refe.maxCoinsPerMonth }),
   ];
   lines.push(
     meta.refBy.length === 0
-      ? t(player, "ref.notBound", { hours: Math.max(1, Math.round(REFERRALS.bindWindowHours)) })
-      : t(player, "ref.bound", { name: peekMeta(meta.refBy)?.name ?? meta.refBy.slice(0, 8), hours }),
+      ? t(player, "ref.notBound", { hours: Math.max(1, Math.round(refe.bindWindowHours)) })
+      : t(player, "ref.bound", { name: pm3(meta.refBy)?.name ?? meta.refBy.slice(0, 8), hours }),
   );
   return lines;
 };
 
-export const rewardSweep = (): number => {
+export const rs3 = (): number => {
   for (const player of world.getAllPlayers()) metaOf(player);
   let paid = 0;
-  for (const [playerId, meta] of Object.entries(allMeta())) {
+  for (const [playerId, meta] of Object.entries(am())) {
     if (meta.refBy.length === 0 || meta.refRewarded) continue;
-    if (meta.playSeconds < REFERRALS.rewardAfterSeconds) continue;
+    if (meta.playSeconds < refe.rewardAfterSeconds) continue;
     if (meta.banned) continue;
-    const inviter = peekMeta(meta.refBy);
-    if (!inviter) continue;
-    if (inviter.refDay !== dayIndex()) {
-      inviter.refDay = dayIndex();
-      inviter.refToday = 0;
+    const invi = pm3(meta.refBy);
+    if (!invi) continue;
+    if (invi.refDay !== di4()) {
+      invi.refDay = di4();
+      invi.refToday = 0;
     }
-    if (inviter.refToday >= REFERRALS.maxRewardedPerDay) continue;
-    if (inviter.refMonth !== monthIndex()) {
-      inviter.refMonth = monthIndex();
-      inviter.refMonthCoins = 0;
+    if (invi.refToday >= refe.maxRewardedPerDay) continue;
+    if (invi.refMonth !== mi()) {
+      invi.refMonth = mi();
+      invi.refMonthCoins = 0;
     }
-    if (inviter.refMonthCoins + REFERRALS.rewardCoinsReferrer > REFERRALS.maxCoinsPerMonth) continue;
-    const referee = mintToId(playerId, meta.name, REFERRALS.rewardCoinsReferee, "реферальная награда новичку");
-    const referrer = mintToId(meta.refBy, inviter.name, REFERRALS.rewardCoinsReferrer, "реферальная награда за приглашение");
+    if (invi.refMonthCoins + refe.rewardCoinsReferrer > refe.maxCoinsPerMonth) continue;
+    const referee = mti(playerId, meta.name, refe.rewardCoinsReferee, "реферальная награда новичку");
+    const referrer = mti(meta.refBy, invi.name, refe.rewardCoinsReferrer, "реферальная награда за приглашение");
     meta.refRewarded = true;
     meta.updatedAt = Date.now();
-    markDirty(playerId);
+    md3(playerId);
     if (referrer.ok) {
-      inviter.refToday += 1;
-      inviter.refMonthCoins += REFERRALS.rewardCoinsReferrer;
-      inviter.updatedAt = Date.now();
-      markDirty(meta.refBy);
+      invi.refToday += 1;
+      invi.refMonthCoins += refe.rewardCoinsReferrer;
+      invi.updatedAt = Date.now();
+      md3(meta.refBy);
     }
-    grantKeysTo(meta.refBy, inviter.name, 1, "привёл друга");
-    pushRow("reward", inviter.name, meta.name, `${REFERRALS.rewardCoinsReferrer}+${REFERRALS.rewardCoinsReferee} ₡, реферер ${referrer.ok ? "выплачен" : referrer.key}, новичок ${referee.ok ? "выплачен" : referee.key}`);
+    gkt(meta.refBy, invi.name, 1, "привёл друга");
+    pr8("reward", invi.name, meta.name, `${refe.rewardCoinsReferrer}+${refe.rewardCoinsReferee} ₡, реферер ${referrer.ok ? "выплачен" : referrer.key}, новичок ${referee.ok ? "выплачен" : referee.key}`);
     paid += 1;
-    const onlineInviter = findOnline(meta.refBy);
-    if (onlineInviter) {
+    const oi = fo(meta.refBy);
+    if (oi) {
       try {
-        onlineInviter.sendMessage(t(onlineInviter, "ref.rewardReferrer", { name: meta.name, hours: Math.round(REFERRALS.rewardAfterSeconds / 3600), coins: REFERRALS.rewardCoinsReferrer }));
+        oi.sendMessage(t(oi, "ref.rewardReferrer", { name: meta.name, hours: Math.round(refe.rewardAfterSeconds / 3600), coins: refe.rewardCoinsReferrer }));
       } catch (error) {
         log.debug("ref", `notify: ${String(error)}`);
       }
     }
-    const onlineReferee = findOnline(playerId);
-    if (onlineReferee && referee.ok) {
+    const or = fo(playerId);
+    if (or && referee.ok) {
       try {
-        onlineReferee.sendMessage(t(onlineReferee, "ref.rewardReferee", { coins: REFERRALS.rewardCoinsReferee, hours: Math.round(REFERRALS.rewardAfterSeconds / 3600) }));
+        or.sendMessage(t(or, "ref.rewardReferee", { coins: refe.rewardCoinsReferee, hours: Math.round(refe.rewardAfterSeconds / 3600) }));
       } catch (error) {
         log.debug("ref", `notify: ${String(error)}`);
       }
     }
   }
   if (paid > 0) {
-    persist(true);
-    notifyAdmins(`[ref] наград выдано: ${paid}`);
+    pers(true);
+    na(`[ref] наград выдано: ${paid}`);
   }
   return paid;
 };
 
-const grantKeysTo = (playerId: string, name: string, count: number, reason: string): void => {
-  const online = findOnline(playerId);
+const gkt = (playerId: string, name: string, count: number, reason: string): void => {
+  const online = fo(playerId);
   if (online) {
-    grantKeys(online, count, reason);
+    gk(online, count, reason);
     return;
   }
-  const meta = getMeta(playerId, name);
+  const meta = gm2(playerId, name);
   meta.caseKeys += count;
   meta.updatedAt = Date.now();
-  markDirty(playerId);
+  md3(playerId);
 };
 
-export const referralReport = (): string[] => {
-  const rows = [...logRows].reverse().slice(0, 10);
-  const lines = [`кодов выдано: ${Object.keys(codes).length}, записей в журнале: ${logRows.length}`];
+export const rr = (): string[] => {
+  const rows = [...lr4].reverse().slice(0, 10);
+  const lines = [`кодов выдано: ${Object.keys(code2).length}, записей в журнале: ${lr4.length}`];
   if (rows.length === 0) lines.push("журнал приглашений пуст");
   for (const row of rows) {
     const time = new Date(row.t).toISOString().slice(5, 16).replace("T", " ");
@@ -274,30 +274,30 @@ export const referralReport = (): string[] => {
   return lines;
 };
 
-export const topReferrers = (): string[] => {
-  const counted = new Map<string, { name: string; invited: number; rewarded: number }>();
-  for (const meta of Object.values(allMeta())) {
+export const tr3 = (): string[] => {
+  const coun = new Map<string, { name: string; invited: number; rewarded: number }>();
+  for (const meta of Object.values(am())) {
     if (meta.refBy.length === 0) continue;
-    const row = counted.get(meta.refBy) ?? { name: peekMeta(meta.refBy)?.name ?? meta.refBy.slice(0, 8), invited: 0, rewarded: 0 };
+    const row = coun.get(meta.refBy) ?? { name: pm3(meta.refBy)?.name ?? meta.refBy.slice(0, 8), invited: 0, rewarded: 0 };
     row.invited += 1;
     if (meta.refRewarded) row.rewarded += 1;
-    counted.set(meta.refBy, row);
+    coun.set(meta.refBy, row);
   }
-  const rows = [...counted.values()].sort((left, right) => right.rewarded - left.rewarded || right.invited - left.invited).slice(0, 10);
+  const rows = [...coun.values()].sort((left, righ) => righ.rewarded - left.rewarded || righ.invited - left.invited).slice(0, 10);
   if (rows.length === 0) return ["приглашений пока не было"];
   return rows.map((row, index) => `${index + 1}. ${row.name}: наград ${row.rewarded}, приведено ${row.invited}`);
 };
 
-export const resetBinding = (actor: string, target: Player, reason: string): string => {
+export const rb2 = (actor: string, target: Player, reason: string): string => {
   const meta = metaOf(target);
-  const previous = meta.refBy;
+  const prev = meta.refBy;
   meta.refBy = "";
   meta.refBoundAt = 0;
   meta.refRewarded = false;
   meta.updatedAt = Date.now();
-  markDirty(target.id);
-  pushRow("reset", previous.slice(0, 8), target.name, `${reason} от ${actor}`);
-  persist(true);
+  md3(target.id);
+  pr8("reset", prev.slice(0, 8), target.name, `${reason} от ${actor}`);
+  pers(true);
   audit("ref", "reset", target.name, reason);
   return t(target, "ref.reset");
 };

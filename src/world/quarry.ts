@@ -1,46 +1,23 @@
 import { BlockPermutation, ItemStack, Player, world } from "@minecraft/server";
-import { CONFIG, STORE_KEYS } from "../config";
+import { conf3, sk2 } from "../config";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { registerTask } from "../kernel/ticker";
-import { distance2d } from "../kernel/util";
-import { audit, notifyAdmins } from "../security/audit";
+import { lwj, swj } from "../kernel/store";
+import { rt2 } from "../kernel/ticker";
+import { d2 } from "../kernel/util";
+import { audit, na } from "../security/audit";
 import { burn, getTunables, metaOf } from "../meta/economy";
-import { borderRadius } from "./border";
-import { grantGrace } from "../security/anticheat";
-import { isInsideLobby } from "./spawn";
+import { br3 } from "./border";
+import { gg } from "../security/anticheat";
+import { iil } from "./spawn";
 import type { Vector3 } from "@minecraft/server";
-import type { QuarryDrop, QuarryRow } from "../types/domain";
+import type { qd, qr2 } from "../types/domain";
 import "./messages";
 
-/**
- * Авто-шахта («карьер»).
- *
- * Игрок платит ₡ за слот, карьер физически вынимает природную породу под точкой запуска и
- * складывает добычу в буфер; забирает игрок сам — через UI или `/sw:quarry collect`.
- *
- * Четыре правила, которые делают фичу безопасной:
- * 1. роется ТОЛЬКО порода из `QUARRY_MINABLE`: постройки, фермы, редстоун и всё, что поставил
- *    игрок, для карьера невидимы — его нельзя подвести к чужой базе как «грефер-машину»;
- * 2. копаем, только пока владелец в игре, и бюджет считается на такт, а не на карьер:
- *    `claims · cellsPerClaim + extraCells` записей блоков и не более `maxAdvance` проверок;
- * 3. ₡ из воздуха не появляется: карьер отдаёт предметы, монеты игрок получает только через
- *    существующие каналы (продажа с `mintCapPerDay`, рынок игроков);
- * 4. добыча не исчезает: буфер живёт в dynamic properties до `collect`/`close`, полный буфер
- *    не переполняется, а остаток при нехватке места возвращается в буфер, а не в void.
- */
-
-const q = CONFIG.quarry;
+const q = conf3.quarry;
 const AIR = "minecraft:air";
 
-/**
- * Природные блоки, которые карьер готов вынуть, и что от них остаётся. Каждый id сверяется
- * со `@minecraft/vanilla-data` в headless-стабе: «minecraft:nether_quartz_ore» в Bedrock не
- * существует (тамошний id — `minecraft:quartz_ore`), и без такой проверки опечатка жила бы
- * в конфиге вечно.
- */
-export const QUARRY_MINABLE: Record<string, QuarryDrop> = {
+export const QUARRY_MINABLE: Record<string, qd> = {
   "minecraft:stone": { typeId: "minecraft:cobblestone", amount: 1 },
   "minecraft:cobblestone": { typeId: "minecraft:cobblestone", amount: 1 },
   "minecraft:andesite": { typeId: "minecraft:andesite", amount: 1 },
@@ -87,53 +64,52 @@ export const QUARRY_MINABLE: Record<string, QuarryDrop> = {
   "minecraft:ancient_debris": { typeId: "minecraft:ancient_debris", amount: 1 },
 };
 
-interface QuarryState {
-  claims: QuarryRow[];
+interface qs3 {
+  claims: qr2[];
   season: number;
 }
 
-const state: QuarryState = { claims: [], season: 0 };
+const state: qs3 = { claims: [], season: 0 };
 
 let dirty = false;
 
-const markDirty = (): void => {
+const md3 = (): void => {
   dirty = true;
 };
 
-export const quarryCells = (): number => {
+export const qc2 = (): number => {
   const side = q.radius * 2 + 1;
   return side * side * q.depth;
 };
 
-/** Детерминированный порядок ячеек: ярус за ярусом сверху вниз, внутри яруса — змейка по X. */
-export const quarryCellAt = (claim: Pick<QuarryRow, "x" | "z" | "topY">, index: number): Vector3 => {
+export const quarryCellAt = (clai2: Pick<qr2, "x" | "z" | "topY">, index: number): Vector3 => {
   const side = q.radius * 2 + 1;
-  const layer = Math.floor(index / (side * side));
-  const inLayer = index % (side * side);
-  const row = Math.floor(inLayer / side);
-  const column = row % 2 === 0 ? inLayer % side : side - 1 - (inLayer % side);
-  return { x: claim.x - q.radius + column, y: claim.topY - layer, z: claim.z - q.radius + row };
+  const laye = Math.floor(index / (side * side));
+  const il4 = index % (side * side);
+  const row = Math.floor(il4 / side);
+  const colu = row % 2 === 0 ? il4 % side : side - 1 - (il4 % side);
+  return { x: clai2.x - q.radius + colu, y: clai2.topY - laye, z: clai2.z - q.radius + row };
 };
 
-export const quarryItems = (claim: Pick<QuarryRow, "buffer">): number => claim.buffer.reduce((sum, row) => sum + row.amount, 0);
+export const qi = (clai2: Pick<qr2, "buffer">): number => clai2.buffer.reduce((sum, row) => sum + row.amount, 0);
 
-export const quarryStacks = (claim: Pick<QuarryRow, "buffer">): number => Math.ceil(quarryItems(claim) / 64);
+export const qs = (clai2: Pick<qr2, "buffer">): number => Math.ceil(qi(clai2) / 64);
 
-const addToBuffer = (claim: QuarryRow, drop: QuarryDrop): void => {
-  const row = claim.buffer.find((entry) => entry.typeId === drop.typeId);
+const atb = (clai2: qr2, drop: qd): void => {
+  const row = clai2.buffer.find((entry) => entry.typeId === drop.typeId);
   if (row) row.amount += drop.amount;
-  else claim.buffer.push({ typeId: drop.typeId, amount: drop.amount });
+  else clai2.buffer.push({ typeId: drop.typeId, amount: drop.amount });
 };
 
-export const findQuarry = (playerId: string): QuarryRow | undefined => state.claims.find((row) => row.ownerId === playerId);
+export const findQuarry = (playerId: string): qr2 | undefined => state.claims.find((row) => row.ownerId === playerId);
 
-export const listQuarries = (): QuarryRow[] => state.claims.slice();
+export const lq = (): qr2[] => state.claims.slice();
 
-export const quarryAt = (id: string): QuarryRow | undefined => state.claims.find((row) => row.id === id);
+export const qa = (id: string): qr2 | undefined => state.claims.find((row) => row.id === id);
 
-export const loadQuarries = (): number => {
-  const stored = loadWorldJson<Partial<QuarryState>>(STORE_KEYS.quarry, {});
-  const claims = Array.isArray(stored.claims) ? stored.claims : [];
+export const lq2 = (): number => {
+  const stor = lwj<Partial<qs3>>(sk2.quarry, {});
+  const claims = Array.isArray(stor.claims) ? stor.claims : [];
   state.claims = claims
     .filter((row) => row && typeof row.ownerId === "string" && typeof row.x === "number" && typeof row.topY === "number")
     .map((row) => ({
@@ -144,17 +120,17 @@ export const loadQuarries = (): number => {
       full: row.full === true,
       buffer: Array.isArray(row.buffer) ? row.buffer.filter((drop) => drop && typeof drop.typeId === "string" && Number.isFinite(drop.amount) && drop.amount > 0) : [],
     }));
-  state.season = Number.isFinite(stored.season) ? (stored.season as number) : 0;
+  state.season = Number.isFinite(stor.season) ? (stor.season as number) : 0;
   return state.claims.length;
 };
 
-export const flushQuarries = (): void => {
+export const fq = (): void => {
   if (!dirty) return;
   dirty = false;
-  saveWorldJson(STORE_KEYS.quarry, { claims: state.claims, season: state.season });
+  swj(sk2.quarry, { claims: state.claims, season: state.season });
 };
 
-export const quarryCost = (): number => q.setupCost;
+export const qc3 = (): number => q.setupCost;
 
 export const quarryShape = (): { side: number; cells: number; depth: number } => {
   const side = q.radius * 2 + 1;
@@ -167,62 +143,62 @@ const result = (ok: boolean, key: string, params?: Record<string, string | numbe
   params,
 });
 
-export const quarryLines = (player: Player): string[] => {
-  const claim = findQuarry(player.id);
-  if (!claim) return [t(player, "quarry.status.none")];
-  const total = quarryCells();
-  const status = claim.full ? t(player, "quarry.state.full") : claim.scan >= total ? t(player, "quarry.state.done") : t(player, "quarry.state.works");
+export const ql = (player: Player): string[] => {
+  const clai2 = findQuarry(player.id);
+  if (!clai2) return [t(player, "quarry.status.none")];
+  const total = qc2();
+  const status = clai2.full ? t(player, "quarry.state.full") : clai2.scan >= total ? t(player, "quarry.state.done") : t(player, "quarry.state.works");
   return [
     t(player, "quarry.progress", {
-      mined: claim.mined,
+      mined: clai2.mined,
       total,
-      items: quarryItems(claim),
-      stacks: quarryStacks(claim),
+      items: qi(clai2),
+      stacks: qs(clai2),
       limit: q.bufferStacks,
-      skipped: claim.skipped,
+      skipped: clai2.skipped,
       status,
     }),
-    t(player, "quarry.where", { x: claim.x, z: claim.z, top: claim.topY, bottom: claim.topY - q.depth + 1 }),
+    t(player, "quarry.where", { x: clai2.x, z: clai2.z, top: clai2.topY, bottom: clai2.topY - q.depth + 1 }),
   ];
 };
 
-const claimFrom = (player: Player): QuarryRow => {
-  const center = player.location;
-  return { x: Math.floor(center.x), z: Math.floor(center.z), topY: Math.floor(center.y) - 1 } as QuarryRow;
+const cf2 = (player: Player): qr2 => {
+  const cent2 = player.location;
+  return { x: Math.floor(cent2.x), z: Math.floor(cent2.z), topY: Math.floor(cent2.y) - 1 } as qr2;
 };
 
-export const canPlaceQuarry = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+export const cpq = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
   if (!getTunables().quarryEnabled) return result(false, "quarry.err.disabled");
   if (findQuarry(player.id)) return result(false, "quarry.err.exists");
   if (state.claims.length >= q.maxClaims) return result(false, "quarry.err.full", { max: q.maxClaims });
-  const site = claimFrom(player);
-  if (isInsideLobby({ x: site.x, y: 0, z: site.z })) return result(false, "quarry.err.lobby", { distance: CONFIG.lobby.radius + q.radius + 2 });
+  const site = cf2(player);
+  if (iil({ x: site.x, y: 0, z: site.z })) return result(false, "quarry.err.lobby", { distance: conf3.lobby.radius + q.radius + 2 });
   if (site.topY > q.maxY) return result(false, "quarry.err.height", { y: q.maxY });
   if (site.topY - q.depth + 1 < q.minY) return result(false, "quarry.err.depth", { y: q.minY });
-  const radius = Math.round(borderRadius());
+  const radius = Math.round(br3());
   const span = q.radius + 1;
   if (Math.hypot(site.x, site.z) + span > radius) return result(false, "quarry.err.border", { radius });
-  for (const other of state.claims) {
-    if (distance2d({ x: site.x, y: 0, z: site.z }, { x: other.x, y: 0, z: other.z }) < q.minDistance) {
+  for (const othe of state.claims) {
+    if (d2({ x: site.x, y: 0, z: site.z }, { x: othe.x, y: 0, z: othe.z }) < q.minDistance) {
       return result(false, "quarry.err.near", { distance: q.minDistance });
     }
   }
-  const balance = metaOf(player).coins;
-  if (balance < q.setupCost) return result(false, "eco.balance.low", { need: q.setupCost, have: balance });
+  const bala = metaOf(player).coins;
+  if (bala < q.setupCost) return result(false, "eco.balance.low", { need: q.setupCost, have: bala });
   return result(true, "quarry.ready", {
     cost: q.setupCost,
     symbol: "₡",
     top: site.topY,
     bottom: site.topY - q.depth + 1,
-    cells: quarryCells(),
+    cells: qc2(),
   });
 };
 
-export const createQuarry = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
-  const check = canPlaceQuarry(player);
-  if (!check.ok) return check;
-  const site = claimFrom(player);
-  const claim: QuarryRow = {
+export const cq3 = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+  const chec = cpq(player);
+  if (!chec.ok) return chec;
+  const site = cf2(player);
+  const clai2: qr2 = {
     id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1296)
       .toString(36)
       .padStart(2, "0")}`,
@@ -239,34 +215,30 @@ export const createQuarry = (player: Player): { ok: boolean; key: string; params
     full: false,
     buffer: [],
   };
-  const paid = burn(player, q.setupCost, `quarry #${claim.id}`);
+  const paid = burn(player, q.setupCost, `quarry #${clai2.id}`);
   if (!paid.ok) return paid;
-  state.claims.push(claim);
-  markDirty();
-  flushQuarries();
-  audit(player.name, "quarry", "create", `#${claim.id} (${claim.x},${claim.z}) y${claim.topY}, −${q.setupCost}`);
-  return result(true, "quarry.created", { id: claim.id, cells: quarryCells(), cost: q.setupCost, symbol: "₡" });
+  state.claims.push(clai2);
+  md3();
+  fq();
+  audit(player.name, "quarry", "create", `#${clai2.id} (${clai2.x},${clai2.z}) y${clai2.topY}, −${q.setupCost}`);
+  return result(true, "quarry.created", { id: clai2.id, cells: qc2(), cost: q.setupCost, symbol: "₡" });
 };
 
-export const closeQuarry = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
-  const claim = findQuarry(player.id);
-  if (!claim) return result(false, "quarry.err.none");
-  const left = quarryItems(claim);
-  state.claims = state.claims.filter((row) => row.id !== claim.id);
-  markDirty();
-  flushQuarries();
-  audit(player.name, "quarry", "close", `#${claim.id} добыто ${claim.mined}, буфер ${left}`);
-  return result(true, "quarry.closed", { mined: claim.mined, left });
+export const cq4 = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+  const clai2 = findQuarry(player.id);
+  if (!clai2) return result(false, "quarry.err.none");
+  const left = qi(clai2);
+  state.claims = state.claims.filter((row) => row.id !== clai2.id);
+  md3();
+  fq();
+  audit(player.name, "quarry", "close", `#${clai2.id} добыто ${clai2.mined}, буфер ${left}`);
+  return result(true, "quarry.closed", { mined: clai2.mined, left });
 };
 
-/**
- * Раздача добычи в инвентарь. Остаток всегда возвращается в буфер: «буфер очищен, а
- * предметы пропали» — единственный исход, который игроки не прощают.
- */
-export const collectQuarry = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
-  const claim = findQuarry(player.id);
-  if (!claim) return result(false, "quarry.err.none");
-  if (claim.buffer.length === 0) return result(false, "quarry.err.empty");
+export const cq2 = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+  const clai2 = findQuarry(player.id);
+  if (!clai2) return result(false, "quarry.err.none");
+  if (clai2.buffer.length === 0) return result(false, "quarry.err.empty");
   let container;
   try {
     container = player.getComponent("minecraft:inventory")?.container;
@@ -275,40 +247,40 @@ export const collectQuarry = (player: Player): { ok: boolean; key: string; param
     return result(false, "quarry.err.inventory");
   }
   if (!container) return result(false, "quarry.err.inventory");
-  let taken = 0;
-  for (const row of [...claim.buffer]) {
-    let remaining = row.amount;
-    while (remaining > 0) {
-      const chunk = Math.min(remaining, stackLimitOf(row.typeId));
+  let take2 = 0;
+  for (const row of [...clai2.buffer]) {
+    let rema = row.amount;
+    while (rema > 0) {
+      const chun2 = Math.min(rema, slo(row.typeId));
       let placed = 0;
       try {
-        const leftover = container.addItem(new ItemStack(row.typeId, chunk));
-        placed = leftover ? chunk - leftover.amount : chunk;
+        const left3 = container.addItem(new ItemStack(row.typeId, chun2));
+        placed = left3 ? chun2 - left3.amount : chun2;
       } catch (error) {
         log.error("quarry", `addItem ${row.typeId} для ${player.name}: ${String(error)}`);
         placed = 0;
       }
       if (placed <= 0) break;
-      taken += placed;
-      remaining -= placed;
+      take2 += placed;
+      rema -= placed;
     }
-    if (remaining <= 0) claim.buffer = claim.buffer.filter((candidate) => candidate.typeId !== row.typeId);
+    if (rema <= 0) clai2.buffer = clai2.buffer.filter((cand3) => cand3.typeId !== row.typeId);
     else {
-      const entry = claim.buffer.find((candidate) => candidate.typeId === row.typeId);
-      if (entry) entry.amount = remaining;
+      const entry = clai2.buffer.find((cand3) => cand3.typeId === row.typeId);
+      if (entry) entry.amount = rema;
     }
-    if (remaining > 0) break;
+    if (rema > 0) break;
   }
-  claim.full = false;
-  markDirty();
-  flushQuarries();
-  const left = quarryItems(claim);
-  audit(player.name, "quarry", "collect", `#${claim.id} +${taken}, в буфере ${left}`);
-  if (taken === 0) return result(false, "quarry.err.space", { left });
-  return result(true, "quarry.collected", { count: taken, left });
+  clai2.full = false;
+  md3();
+  fq();
+  const left = qi(clai2);
+  audit(player.name, "quarry", "collect", `#${clai2.id} +${take2}, в буфере ${left}`);
+  if (take2 === 0) return result(false, "quarry.err.space", { left });
+  return result(true, "quarry.collected", { count: take2, left });
 };
 
-const stackLimitOf = (typeId: string): number => {
+const slo = (typeId: string): number => {
   try {
     const max = new ItemStack(typeId, 1).maxAmount;
     return Number.isFinite(max) && max > 0 ? Math.min(max, 64) : 64;
@@ -317,47 +289,45 @@ const stackLimitOf = (typeId: string): number => {
   }
 };
 
-const dimensionOf = (): ReturnType<typeof world.getDimension> => world.getDimension(CONFIG.lobby.dimension);
+const do2 = (): ReturnType<typeof world.getDimension> => world.getDimension(conf3.lobby.dimension);
 
-/** Один шаг сканирования. false — копать в этом карьере больше нечего. */
-const digOne = (claim: QuarryRow, dimension: ReturnType<typeof world.getDimension>, budget: { advances: number }): boolean => {
-  const total = quarryCells();
-  while (claim.scan < total && budget.advances > 0) {
+const do3 = (clai2: qr2, dimension: ReturnType<typeof world.getDimension>, budget: { advances: number }): boolean => {
+  const total = qc2();
+  while (clai2.scan < total && budget.advances > 0) {
     budget.advances -= 1;
-    const spot = quarryCellAt(claim, claim.scan);
-    claim.scan += 1;
+    const spot = quarryCellAt(clai2, clai2.scan);
+    clai2.scan += 1;
     let block;
     try {
       block = dimension.getBlock(spot);
     } catch {
-      claim.skipped += 1;
+      clai2.skipped += 1;
       continue;
     }
     if (!block || block.isAir) {
-      claim.skipped += 1;
+      clai2.skipped += 1;
       continue;
     }
     const drop = QUARRY_MINABLE[block.typeId];
     if (!drop) {
-      claim.skipped += 1;
+      clai2.skipped += 1;
       continue;
     }
     try {
       dimension.setBlockPermutation(spot, BlockPermutation.resolve(AIR));
     } catch (error) {
-      // блок мог исчезнуть или быть защищён ядром: это пропуск, а не ошибка такта
-      log.debug("quarry", `setBlockPermutation ${spot.x},${spot.y},${spot.z}: ${String(error)}`);
-      claim.skipped += 1;
+            log.debug("quarry", `setBlockPermutation ${spot.x},${spot.y},${spot.z}: ${String(error)}`);
+      clai2.skipped += 1;
       continue;
     }
-    claim.mined += 1;
-    addToBuffer(claim, drop);
+    clai2.mined += 1;
+    atb(clai2, drop);
     return true;
   }
   return false;
 };
 
-const onlineOwners = (): Map<string, Player> => new Map(world.getAllPlayers().map((player) => [player.id, player]));
+const oo = (): Map<string, Player> => new Map(world.getAllPlayers().map((player) => [player.id, player]));
 
 const whisper = (owner: Player | undefined, key: string, params?: Record<string, string | number>): void => {
   if (!owner) return;
@@ -368,55 +338,46 @@ const whisper = (owner: Player | undefined, key: string, params?: Record<string,
   }
 };
 
-/**
- * Объём вычерпан: карьер перестаёт копать, но НЕ удаляется — иначе буфер с добычей
- * исчез бы вместе с записью. Игрок забирает добычу и закрывает слот сам.
- */
-const markExhausted = (claim: QuarryRow, owner: Player | undefined): void => {
-  audit(claim.ownerName, "quarry", "exhausted", `#${claim.id} добыто ${claim.mined}, пропущено ${claim.skipped}`);
-  notifyAdmins(`[quarry] #${claim.id} вычерпан: ${claim.mined} ячеек (${claim.ownerName}), в буфере ${quarryItems(claim)}`);
-  whisper(owner, "quarry.notify.done", { mined: claim.mined, skipped: claim.skipped });
+const me = (clai2: qr2, owner: Player | undefined): void => {
+  audit(clai2.ownerName, "quarry", "exhausted", `#${clai2.id} добыто ${clai2.mined}, пропущено ${clai2.skipped}`);
+  na(`[quarry] #${clai2.id} вычерпан: ${clai2.mined} ячеек (${clai2.ownerName}), в буфере ${qi(clai2)}`);
+  whisper(owner, "quarry.notify.done", { mined: clai2.mined, skipped: clai2.skipped });
 };
 
-export const quarryTick = (): void => {
+export const qt = (): void => {
   if (state.claims.length === 0 || !getTunables().quarryEnabled) return;
-  const dimension = dimensionOf();
-  const owners = onlineOwners();
-  const total = quarryCells();
-  const working = state.claims.filter((claim) => !claim.full && claim.scan < total && owners.has(claim.ownerId));
-  if (working.length === 0) return;
-  const writes = working.length * q.cellsPerClaim + q.extraCells;
-  const budget = { advances: writes * q.maxSkipPerCell };
-  let spent = 0;
-  for (const claim of working) {
-    while (spent < writes) {
-      if (claim.full || claim.scan >= total) break;
-      if (!digOne(claim, dimension, budget)) break;
-      spent += 1;
-      if (quarryStacks(claim) >= q.bufferStacks) {
-        claim.full = true;
-        whisper(owners.get(claim.ownerId), "quarry.notify.full", { stacks: q.bufferStacks });
+  const dimension = do2();
+  const owne = oo();
+  const total = qc2();
+  const work = state.claims.filter((clai2) => !clai2.full && clai2.scan < total && owne.has(clai2.ownerId));
+  if (work.length === 0) return;
+  const writ = work.length * q.cellsPerClaim + q.extraCells;
+  const budget = { advances: writ * q.maxSkipPerCell };
+  let spen2 = 0;
+  for (const clai2 of work) {
+    while (spen2 < writ) {
+      if (clai2.full || clai2.scan >= total) break;
+      if (!do3(clai2, dimension, budget)) break;
+      spen2 += 1;
+      if (qs(clai2) >= q.bufferStacks) {
+        clai2.full = true;
+        whisper(owne.get(clai2.ownerId), "quarry.notify.full", { stacks: q.bufferStacks });
         break;
       }
     }
-    if (claim.scan >= total) markExhausted(claim, owners.get(claim.ownerId));
+    if (clai2.scan >= total) me(clai2, owne.get(clai2.ownerId));
   }
-  if (spent > 0) markDirty();
+  if (spen2 > 0) md3();
 };
 
-/**
- * Посадка внутри карьера: ищем первую клетку сверху вниз, где воздух твёрдой опорой снизу.
- * Тупо «y = topY + depth + 1» означало бы телепорт в невскрытую породу (удушье), потому что
- * карьер открывает объём снизу вверх по ярусам, а не «колодец» до дна.
- */
-const pickLanding = (claim: QuarryRow, dimension: ReturnType<typeof world.getDimension>): Vector3 | undefined => {
-  for (let y = claim.topY; y >= claim.topY - q.depth + 1; y -= 1) {
+const pl = (clai2: qr2, dimension: ReturnType<typeof world.getDimension>): Vector3 | undefined => {
+  for (let y = clai2.topY; y >= clai2.topY - q.depth + 1; y -= 1) {
     try {
-      const cell = dimension.getBlock({ x: claim.x, y, z: claim.z });
+      const cell = dimension.getBlock({ x: clai2.x, y, z: clai2.z });
       if (!cell || !cell.isAir) continue;
-      const below = dimension.getBlock({ x: claim.x, y: y - 1, z: claim.z });
+      const below = dimension.getBlock({ x: clai2.x, y: y - 1, z: clai2.z });
       if (!below || below.isAir) continue;
-      return { x: claim.x + 0.5, y, z: claim.z + 0.5 };
+      return { x: clai2.x + 0.5, y, z: clai2.z + 0.5 };
     } catch {
       continue;
     }
@@ -424,74 +385,67 @@ const pickLanding = (claim: QuarryRow, dimension: ReturnType<typeof world.getDim
   return undefined;
 };
 
-/** Телепорт к своей площадке: grace нужен, чтобы anticheat не счёл перелёт спидхак-взломом. */
-export const teleportToQuarry = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
-  const claim = findQuarry(player.id);
-  if (!claim) return result(false, "quarry.err.none");
-  const spot = pickLanding(claim, dimensionOf());
-  // «приземлиться в породу» — верный способ убить игрока, поэтому лучше отказ
-  if (!spot) return result(false, "quarry.err.land");
+export const ttq = (player: Player): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+  const clai2 = findQuarry(player.id);
+  if (!clai2) return result(false, "quarry.err.none");
+  const spot = pl(clai2, do2());
+    if (!spot) return result(false, "quarry.err.land");
   try {
-    player.teleport(spot, { dimension: dimensionOf() });
+    player.teleport(spot, { dimension: do2() });
   } catch (error) {
     log.debug("quarry", `teleport ${player.name}: ${String(error)}`);
     return result(false, "quarry.err.none");
   }
-  grantGrace(player.id, 3000);
-  audit(player.name, "quarry", "teleport", `#${claim.id} y${spot.y}`);
-  return result(true, "quarry.go.done", { id: claim.id, y: spot.y });
+  gg(player.id, 3000);
+  audit(player.name, "quarry", "teleport", `#${clai2.id} y${spot.y}`);
+  return result(true, "quarry.go.done", { id: clai2.id, y: spot.y });
 };
 
-/** Административный отчёт: строки без i18n-игрока, как в `queueReport`/`ecoSummary`. */
-export const quarryAdminLines = (): string[] =>
-  state.claims.map((claim) => {
-    const total = quarryCells();
-    const status = claim.full ? "буфер полон" : claim.scan >= total ? "вычерпан" : "роет";
-    return `#${claim.id} · ${claim.ownerName} · (${claim.x},${claim.z}) y${claim.topY} · ${claim.mined}/${total} · буфер ${quarryItems(claim)} шт. (${quarryStacks(claim)}/${q.bufferStacks}) · ${status}`;
+export const qal = (): string[] =>
+  state.claims.map((clai2) => {
+    const total = qc2();
+    const status = clai2.full ? "буфер полон" : clai2.scan >= total ? "вычерпан" : "роет";
+    return `#${clai2.id} · ${clai2.ownerName} · (${clai2.x},${clai2.z}) y${clai2.topY} · ${clai2.mined}/${total} · буфер ${qi(clai2)} шт. (${qs(clai2)}/${q.bufferStacks}) · ${status}`;
   });
 
-export const releaseQuarry = (actor: string, id: string): { ok: boolean; key: string; params?: Record<string, string | number> } => {
-  const claim = quarryAt(id);
-  if (!claim) return result(false, "quarry.err.id", { id });
-  const lost = quarryItems(claim);
+export const rq = (actor: string, id: string): { ok: boolean; key: string; params?: Record<string, string | number> } => {
+  const clai2 = qa(id);
+  if (!clai2) return result(false, "quarry.err.id", { id });
+  const lost = qi(clai2);
   state.claims = state.claims.filter((row) => row.id !== id);
-  markDirty();
-  flushQuarries();
-  const owner = world.getAllPlayers().find((player) => player.id === claim.ownerId);
+  md3();
+  fq();
+  const owner = world.getAllPlayers().find((player) => player.id === clai2.ownerId);
   if (owner) whisper(owner, "quarry.released", { id, lost });
-  audit(actor, "quarry", "release", `#${id} владельца ${claim.ownerName}, буфер ${lost} предметов`);
-  notifyAdmins(`[quarry] ${actor} освободил #${id} (в буфере было ${lost} предметов — игрок их не получил)`);
+  audit(actor, "quarry", "release", `#${id} владельца ${clai2.ownerName}, буфер ${lost} предметов`);
+  na(`[quarry] ${actor} освободил #${id} (в буфере было ${lost} предметов — игрок их не получил)`);
   return result(true, "quarry.released", { id, lost });
 };
 
 export const quarrySummary = (): { claims: number; mined: number; items: number; online: number; enabled: boolean } => {
-  const owners = onlineOwners();
+  const owne = oo();
   return {
     claims: state.claims.length,
-    mined: state.claims.reduce((sum, claim) => sum + claim.mined, 0),
-    items: state.claims.reduce((sum, claim) => sum + quarryItems(claim), 0),
-    online: state.claims.filter((claim) => owners.has(claim.ownerId)).length,
+    mined: state.claims.reduce((sum, clai2) => sum + clai2.mined, 0),
+    items: state.claims.reduce((sum, clai2) => sum + qi(clai2), 0),
+    online: state.claims.filter((clai2) => owne.has(clai2.ownerId)).length,
     enabled: getTunables().quarryEnabled,
   };
 };
 
-/**
- * @param seasonIndex индекс сезона: карьеры из вайпнутого мира списываются при загрузке,
- *   потому что координаты после смены сида теряют смысл.
- */
-export const initQuarry = (seasonIndex: number): void => {
-  const loaded = loadQuarries();
-  const stale = state.claims.filter((claim) => claim.season !== seasonIndex);
-  if (stale.length > 0) {
-    state.claims = state.claims.filter((claim) => claim.season === seasonIndex);
-    log.info("quarry", `списано карьеров прошлого сезона: ${stale.length}`);
+export const iq = (si3: number): void => {
+  const load = lq2();
+  const stal = state.claims.filter((clai2) => clai2.season !== si3);
+  if (stal.length > 0) {
+    state.claims = state.claims.filter((clai2) => clai2.season === si3);
+    log.info("quarry", `списано карьеров прошлого сезона: ${stal.length}`);
   }
-  state.season = seasonIndex;
-  markDirty();
-  flushQuarries();
-  registerTask("quarry-dig", q.everyTicks, 4, () => {
-    quarryTick();
-    flushQuarries();
+  state.season = si3;
+  md3();
+  fq();
+  rt2("quarry-dig", q.everyTicks, 4, () => {
+    qt();
+    fq();
   });
-  log.info("quarry", `задача quarry-dig каждые ${q.everyTicks} тиков; карьеров загружено ${state.claims.length} (в мире было ${loaded})`);
+  log.info("quarry", `задача quarry-dig каждые ${q.everyTicks} тиков; карьеров загружено ${state.claims.length} (в мире было ${load})`);
 };

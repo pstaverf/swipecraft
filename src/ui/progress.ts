@@ -1,45 +1,45 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { QUESTS } from "../meta/config";
-import { busyNote, report } from "./common";
-import { claimDaily, claimQuest, dailyState, progressSummary } from "../meta/progress";
+import { ques } from "../meta/config";
+import { bn, repo } from "./common";
+import { cd5, cq5, ds3, ps } from "../meta/progress";
 import { metaOf } from "../meta/economy";
-import { openMenu } from "./menu";
+import { om4 } from "./menu";
 
-const claimableQuests = (player: Player): string[] => {
+const cq = (player: Player): string[] => {
   const meta = metaOf(player);
-  return QUESTS.filter((quest) => (meta.quests[quest.id] ?? 0) >= quest.target && meta.claimedQuests[quest.id] === undefined).map((quest) => quest.id);
+  return ques.filter((ques2) => (meta.quests[ques2.id] ?? 0) >= ques2.target && meta.claimedQuests[ques2.id] === undefined).map((ques2) => ques2.id);
 };
 
-export const openProgress = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:progress", async () => {
-    const state = dailyState(player);
-    const claims = claimableQuests(player);
-    const actions = ["daily", ...claims, "menu"];
-    const form = new ActionFormData().title(t(player, "ui.progress")).body(progressSummary(player).join("\n").slice(0, 1800));
+export const op2 = async (player: Player): Promise<void> => {
+  await sra("ui:progress", async () => {
+    const state = ds3(player);
+    const claims = cq(player);
+    const acti = ["daily", ...claims, "menu"];
+    const form = new ActionFormData().title(t(player, "ui.progress")).body(ps(player).join("\n").slice(0, 1800));
     form.button(`${t(player, "ui.daily")}${state.ready ? " §a●" : ""}`);
-    for (const questId of claims) {
-      const quest = QUESTS.find((candidate) => candidate.id === questId);
-      form.button(`${t(player, "ui.quest.claim")} · ${quest?.label ?? questId}`);
+    for (const qi2 of claims) {
+      const ques2 = ques.find((cand3) => cand3.id === qi2);
+      form.button(`${t(player, "ui.quest.claim")} · ${ques2?.label ?? qi2}`);
     }
     form.button(t(player, "ui.menu"));
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "daily") {
-      report(player, claimDaily(player));
+      repo(player, cd5(player));
       return;
     }
     if (action === "menu" || action === undefined) {
-      await openMenu(player);
+      await om4(player);
       return;
     }
-    report(player, claimQuest(player, action));
+    repo(player, cq5(player, action));
   });
 };

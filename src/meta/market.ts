@@ -2,32 +2,32 @@ import { ItemStack, Player, world } from "@minecraft/server";
 import { EnchantmentType } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { clamp, uniqueId } from "../kernel/util";
-import { CONFIG } from "../config";
-import { audit, notifyAdmins } from "../security/audit";
-import { FORBIDDEN_LISTINGS, MARKET, META_KEYS } from "./config";
-import { getTunables, metaOf, payToId, sellPrice } from "./economy";
-import { markDirty, peekMeta } from "./balances";
-import { recordTrade } from "./progress";
+import { lwj, swj } from "../kernel/store";
+import { clam2, uniqueId } from "../kernel/util";
+import { conf3 } from "../config";
+import { audit, na } from "../security/audit";
+import { fl, mark2, mk2 } from "./config";
+import { getTunables, metaOf, pti, sp2 } from "./economy";
+import { md3, pm3 } from "./balances";
+import { rt3 } from "./progress";
 import "./messages";
-import type { Listing, SerializedItem } from "../types/domain";
+import type { list4, si2 } from "../types/domain";
 
-const MAX_BYTES = 400_000;
+const mb3 = 400_000;
 
-let listings: Listing[] = [];
+let list2: list4[] = [];
 let dirty = false;
 
 const idOf = (): string => uniqueId("lp");
 
-export interface MarketPreviewRow {
+export interface mpr {
   slot: number;
   label: string;
   suggest: number;
   forbidden: boolean;
 }
 
-const containerOf = (player: Player) => {
+const co2 = (player: Player) => {
   try {
     return player.getComponent("minecraft:inventory")?.container;
   } catch (error) {
@@ -36,12 +36,12 @@ const containerOf = (player: Player) => {
   }
 };
 
-export const isForbiddenItem = (typeId: string): boolean =>
-  FORBIDDEN_LISTINGS.some((blocked) => typeId === blocked || typeId.startsWith("minecraft:shulker_box"));
+export const ifi = (typeId: string): boolean =>
+  fl.some((bloc) => typeId === bloc || typeId.startsWith("minecraft:shulker_box"));
 
-export const serializeStack = (stack: ItemStack): SerializedItem | undefined => {
-  if (isForbiddenItem(stack.typeId)) return undefined;
-  const data: SerializedItem = { typeId: stack.typeId, amount: clamp(stack.amount, 1, stack.maxAmount) };
+export const ss = (stack: ItemStack): si2 | undefined => {
+  if (ifi(stack.typeId)) return undefined;
+  const data: si2 = { typeId: stack.typeId, amount: clam2(stack.amount, 1, stack.maxAmount) };
   try {
     if (typeof stack.nameTag === "string" && stack.nameTag.length > 0) data.nameTag = stack.nameTag;
   } catch {
@@ -54,8 +54,8 @@ export const serializeStack = (stack: ItemStack): SerializedItem | undefined => 
     data.lore = undefined;
   }
   try {
-    const enchantable = stack.getComponent("minecraft:enchantable");
-    const list = enchantable?.getEnchantments() ?? [];
+    const ench = stack.getComponent("minecraft:enchantable");
+    const list = ench?.getEnchantments() ?? [];
     if (list.length > 0) {
       data.enchant = list.slice(0, 8).map((row) => ({ id: row.type.id, level: row.level }));
     }
@@ -66,12 +66,12 @@ export const serializeStack = (stack: ItemStack): SerializedItem | undefined => 
   return data;
 };
 
-export const deserializeItem = (data: SerializedItem): ItemStack | undefined => {
+export const di = (data: si2): ItemStack | undefined => {
   if (!data || typeof data.typeId !== "string") return undefined;
-  if (isForbiddenItem(data.typeId)) return undefined;
+  if (ifi(data.typeId)) return undefined;
   let stack: ItemStack;
   try {
-    stack = new ItemStack(data.typeId, clamp(Math.floor(data.amount), 1, 99));
+    stack = new ItemStack(data.typeId, clam2(Math.floor(data.amount), 1, 99));
   } catch (error) {
     log.error("market", `предмет ${data.typeId}: ${String(error)}`);
     return undefined;
@@ -93,13 +93,13 @@ export const deserializeItem = (data: SerializedItem): ItemStack | undefined => 
   }
   if (data.enchant && data.enchant.length > 0) {
     try {
-      const enchantable = stack.getComponent("minecraft:enchantable");
-      if (enchantable) {
+      const ench = stack.getComponent("minecraft:enchantable");
+      if (ench) {
         for (const row of data.enchant) {
           const type = new EnchantmentType(row.id);
           if (!type.id) continue;
           try {
-            enchantable.addEnchantment({ type, level: clamp(Math.floor(row.level), 1, type.maxLevel || 1) });
+            ench.addEnchantment({ type, level: clam2(Math.floor(row.level), 1, type.maxLevel || 1) });
           } catch {
             continue;
           }
@@ -112,54 +112,54 @@ export const deserializeItem = (data: SerializedItem): ItemStack | undefined => 
   return stack;
 };
 
-const persist = (force = false): void => {
-  const bytes = JSON.stringify(listings).length;
-  if (bytes > MAX_BYTES) {
-    notifyAdmins(`[market] хранилище объявлений переполнено (${bytes} байт): новые объявления заблокированы`);
+const pers = (force = false): void => {
+  const bytes = JSON.stringify(list2).length;
+  if (bytes > mb3) {
+    na(`[market] хранилище объявлений переполнено (${bytes} байт): новые объявления заблокированы`);
     return;
   }
   if (!dirty && !force) return;
-  saveWorldJson(META_KEYS.market, listings);
+  swj(mk2.market, list2);
   dirty = false;
 };
 
-export const loadMarket = (): number => {
-  const stored = loadWorldJson<Listing[] | undefined>(META_KEYS.market, undefined);
-  listings = Array.isArray(stored)
-    ? stored.filter(
-        (row): row is Listing =>
+export const lm = (): number => {
+  const stor = lwj<list4[] | undefined>(mk2.market, undefined);
+  list2 = Array.isArray(stor)
+    ? stor.filter(
+        (row): row is list4 =>
           !!row && typeof row.id === "string" && typeof row.price === "number" && !!row.item && typeof row.item.typeId === "string",
       )
     : [];
-  return listings.length;
+  return list2.length;
 };
 
-export const marketSizeBytes = (): number => JSON.stringify(listings).length;
+export const msb = (): number => JSON.stringify(list2).length;
 
-export const openListings = (): Listing[] => listings.filter((row) => !row.expired);
+export const ol = (): list4[] => list2.filter((row) => !row.expired);
 
-export const listingsOf = (playerId: string): Listing[] => listings.filter((row) => row.sellerId === playerId);
+export const lo = (playerId: string): list4[] => list2.filter((row) => row.sellerId === playerId);
 
-export const findListing = (id: string): Listing | undefined => listings.find((row) => row.id === id);
+export const fl3 = (id: string): list4 | undefined => list2.find((row) => row.id === id);
 
-export const marketStats = (): string[] => {
-  const total = listings.reduce((sum, row) => sum + row.price, 0);
+export const ms3 = (): string[] => {
+  const total = list2.reduce((sum, row) => sum + row.price, 0);
   const ttl = getTunables().marketTtlDays;
   return [
-    `объявлений: ${listings.length}/${MARKET.maxListings}, активных: ${openListings().length}`,
-    `сумма: ${total}, средний чек: ${listings.length > 0 ? Math.round(total / listings.length) : 0}`,
+    `объявлений: ${list2.length}/${mark2.maxListings}, активных: ${ol().length}`,
+    `сумма: ${total}, средний чек: ${list2.length > 0 ? Math.round(total / list2.length) : 0}`,
     `комиссия: ${getTunables().marketCommissionPercent}%, срок: ${ttl} дн.`,
-    `байт в хранилище: ${marketSizeBytes()}/${MAX_BYTES}`,
+    `байт в хранилище: ${msb()}/${mb3}`,
   ];
 };
 
-export const inventoryPreview = (
+export const ip = (
   player: Player,
   limit: number,
-): MarketPreviewRow[] => {
-  const container = containerOf(player);
+): mpr[] => {
+  const container = co2(player);
   if (!container) return [];
-  const rows: MarketPreviewRow[] = [];
+  const rows: mpr[] = [];
   const size = Math.min(container.size, 36);
   for (let slot = 0; slot < size; slot += 1) {
     let stack: ItemStack | undefined;
@@ -169,33 +169,33 @@ export const inventoryPreview = (
       stack = undefined;
     }
     if (!stack) continue;
-    const serialized = isForbiddenItem(stack.typeId) ? undefined : serializeStack(stack);
-    const hint = sellPrice(stack.typeId) * stack.amount;
+    const seri = ifi(stack.typeId) ? undefined : ss(stack);
+    const hint = sp2(stack.typeId) * stack.amount;
     rows.push({
       slot,
-      label: `${stack.typeId.replace("minecraft:", "")} x${stack.amount}${serialized ? "" : t(player, "mkt.cannot")}`,
-      suggest: hint > 0 ? hint : MARKET.minPrice,
-      forbidden: serialized === undefined,
+      label: `${stack.typeId.replace("minecraft:", "")} x${stack.amount}${seri ? "" : t(player, "mkt.cannot")}`,
+      suggest: hint > 0 ? hint : mark2.minPrice,
+      forbidden: seri === undefined,
     });
     if (rows.length >= limit) break;
   }
   return rows;
 };
 
-export interface ListingResult {
+export interface lr {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
-export const createListing = (player: Player, slot: number, amount: number, price: number): ListingResult => {
-  const container = containerOf(player);
+export const cl5 = (player: Player, slot: number, amount: number, price: number): lr => {
+  const container = co2(player);
   if (!container) return { ok: false, key: "mkt.noContainer" };
-  if (listings.length >= MARKET.maxListings) return { ok: false, key: "mkt.full" };
-  if (listingsOf(player.id).length >= MARKET.maxPerSeller) return { ok: false, key: "mkt.perSeller", params: { max: MARKET.maxPerSeller } };
-  const cleanPrice = Math.floor(price);
-  if (!Number.isFinite(cleanPrice) || cleanPrice < MARKET.minPrice || cleanPrice > MARKET.maxPrice) {
-    return { ok: false, key: "mkt.price.range", params: { min: MARKET.minPrice, max: MARKET.maxPrice } };
+  if (list2.length >= mark2.maxListings) return { ok: false, key: "mkt.full" };
+  if (lo(player.id).length >= mark2.maxPerSeller) return { ok: false, key: "mkt.perSeller", params: { max: mark2.maxPerSeller } };
+  const cp3 = Math.floor(price);
+  if (!Number.isFinite(cp3) || cp3 < mark2.minPrice || cp3 > mark2.maxPrice) {
+    return { ok: false, key: "mkt.price.range", params: { min: mark2.minPrice, max: mark2.maxPrice } };
   }
   let stack: ItemStack | undefined;
   try {
@@ -205,15 +205,15 @@ export const createListing = (player: Player, slot: number, amount: number, pric
     return { ok: false, key: "mkt.slotError" };
   }
   if (!stack) return { ok: false, key: "mkt.emptySlot" };
-  if (isForbiddenItem(stack.typeId)) return { ok: false, key: "mkt.forbidden" };
-  const cleanAmount = clamp(Math.floor(amount), 1, stack.amount);
-  const serialized = serializeStack(stack);
-  if (!serialized) return { ok: false, key: "mkt.forbidden" };
-  const data: SerializedItem = { ...serialized, amount: cleanAmount };
+  if (ifi(stack.typeId)) return { ok: false, key: "mkt.forbidden" };
+  const ca2 = clam2(Math.floor(amount), 1, stack.amount);
+  const seri = ss(stack);
+  if (!seri) return { ok: false, key: "mkt.forbidden" };
+  const data: si2 = { ...seri, amount: ca2 };
   try {
-    if (stack.amount > cleanAmount) {
+    if (stack.amount > ca2) {
       const rest = stack.clone();
-      rest.amount = stack.amount - cleanAmount;
+      rest.amount = stack.amount - ca2;
       container.setItem(slot, rest);
     } else {
       container.setItem(slot, undefined);
@@ -223,124 +223,124 @@ export const createListing = (player: Player, slot: number, amount: number, pric
     return { ok: false, key: "mkt.takeFail" };
   }
   const now = Date.now();
-  const listing: Listing = {
+  const list3: list4 = {
     id: idOf(),
     sellerId: player.id,
     sellerName: player.name,
     item: data,
-    price: cleanPrice,
+    price: cp3,
     createdAt: now,
     expiresAt: now + getTunables().marketTtlDays * 86_400_000,
     expired: false,
   };
-  listings.push(listing);
+  list2.push(list3);
   dirty = true;
-  persist(true);
-  audit("market", "list", player.name, `${data.typeId.replace("minecraft:", "")} x${cleanAmount} за ${cleanPrice} (${listing.id})`);
-  return { ok: true, key: "mkt.created", params: { id: listing.id, item: data.typeId.replace("minecraft:", ""), amount: cleanAmount, price: cleanPrice } };
+  pers(true);
+  audit("market", "list", player.name, `${data.typeId.replace("minecraft:", "")} x${ca2} за ${cp3} (${list3.id})`);
+  return { ok: true, key: "mkt.created", params: { id: list3.id, item: data.typeId.replace("minecraft:", ""), amount: ca2, price: cp3 } };
 };
 
-export const cancelListing = (player: Player, id: string): ListingResult => {
-  const index = listings.findIndex((row) => row.id === id);
+export const cl2 = (player: Player, id: string): lr => {
+  const index = list2.findIndex((row) => row.id === id);
   if (index < 0) return { ok: false, key: "mkt.notFound" };
-  const listing = listings[index];
-  if (listing.sellerId !== player.id) return { ok: false, key: "mkt.notOwner" };
-  const stack = deserializeItem(listing.item);
-  const container = containerOf(player);
+  const list3 = list2[index];
+  if (list3.sellerId !== player.id) return { ok: false, key: "mkt.notOwner" };
+  const stack = di(list3.item);
+  const container = co2(player);
   if (stack && container) {
-    const leftover = container.addItem(stack);
-    if (leftover) {
+    const left3 = container.addItem(stack);
+    if (left3) {
       try {
-        player.dimension.spawnItem(leftover, player.location);
+        player.dimension.spawnItem(left3, player.location);
       } catch (error) {
         log.error("market", `возврат: ${String(error)}`);
       }
     }
   }
-  listings.splice(index, 1);
+  list2.splice(index, 1);
   dirty = true;
-  persist(true);
-  audit("market", "cancel", player.name, `${listing.item.typeId.replace("minecraft:", "")} (${listing.id})`);
-  return { ok: true, key: "mkt.cancelled", params: { id: listing.id } };
+  pers(true);
+  audit("market", "cancel", player.name, `${list3.item.typeId.replace("minecraft:", "")} (${list3.id})`);
+  return { ok: true, key: "mkt.cancelled", params: { id: list3.id } };
 };
 
-export const buyListing = (buyer: Player, id: string): ListingResult => {
-  const index = listings.findIndex((row) => row.id === id);
+export const bl2 = (buye: Player, id: string): lr => {
+  const index = list2.findIndex((row) => row.id === id);
   if (index < 0) return { ok: false, key: "mkt.notFound" };
-  const listing = listings[index];
-  if (listing.expired) return { ok: false, key: "mkt.expired" };
-  if (listing.sellerId === buyer.id) return { ok: false, key: "mkt.selfBuy" };
-  const meta = metaOf(buyer);
-  const commission = Math.max(1, Math.round((listing.price * getTunables().marketCommissionPercent) / 100));
-  if (meta.coins < listing.price) return { ok: false, key: "eco.balance.low", params: { need: listing.price, have: meta.coins } };
-  const result = payToId(buyer, listing.sellerId, listing.sellerName, listing.price - commission, commission, "market");
+  const list3 = list2[index];
+  if (list3.expired) return { ok: false, key: "mkt.expired" };
+  if (list3.sellerId === buye.id) return { ok: false, key: "mkt.selfBuy" };
+  const meta = metaOf(buye);
+  const commission = Math.max(1, Math.round((list3.price * getTunables().marketCommissionPercent) / 100));
+  if (meta.coins < list3.price) return { ok: false, key: "eco.balance.low", params: { need: list3.price, have: meta.coins } };
+  const result = pti(buye, list3.sellerId, list3.sellerName, list3.price - commission, commission, "market");
   if (!result.ok) return result;
-  const stack = deserializeItem(listing.item);
-  const container = containerOf(buyer);
+  const stack = di(list3.item);
+  const container = co2(buye);
   if (stack && container) {
-    const leftover = container.addItem(stack);
-    if (leftover) {
+    const left3 = container.addItem(stack);
+    if (left3) {
       try {
-        buyer.dimension.spawnItem(leftover, buyer.location);
+        buye.dimension.spawnItem(left3, buye.location);
       } catch (error) {
         log.error("market", `выдача: ${String(error)}`);
       }
     }
   } else if (stack) {
     try {
-      buyer.dimension.spawnItem(stack, buyer.location);
+      buye.dimension.spawnItem(stack, buye.location);
     } catch (error) {
       log.error("market", `спавн предмета: ${String(error)}`);
     }
   }
-  listings.splice(index, 1);
+  list2.splice(index, 1);
   dirty = true;
-  persist(true);
-  markDirty(buyer.id);
-  audit("market", "buy", `${buyer.name}<=${listing.sellerName}`, `${listing.item.typeId.replace("minecraft:", "")} x${listing.item.amount} за ${listing.price} (комиссия ${commission})`);
-  recordTrade(buyer);
-  notifyOfflineSeller(listing.sellerName, listing.id);
-  return { ok: true, key: "mkt.bought", params: { item: listing.item.typeId.replace("minecraft:", ""), amount: listing.item.amount, price: listing.price, commission } };
+  pers(true);
+  md3(buye.id);
+  audit("market", "buy", `${buye.name}<=${list3.sellerName}`, `${list3.item.typeId.replace("minecraft:", "")} x${list3.item.amount} за ${list3.price} (комиссия ${commission})`);
+  rt3(buye);
+  nos(list3.sellerName, list3.id);
+  return { ok: true, key: "mkt.bought", params: { item: list3.item.typeId.replace("minecraft:", ""), amount: list3.item.amount, price: list3.price, commission } };
 };
 
-const notifyOfflineSeller = (sellerName: string, listingId: string): void => {
+const nos = (sellerName: string, li2: string): void => {
   const online = world.getAllPlayers().some((player) => player.name === sellerName);
   if (online) return;
-  notifyAdmins(`[market] продано офлайн-продавцу ${sellerName}, деньги на балансе (${listingId})`);
+  na(`[market] продано офлайн-продавцу ${sellerName}, деньги на балансе (${li2})`);
 };
 
-export const sweepMarket = (): number => {
+export const sm3 = (): number => {
   const now = Date.now();
-  let changed = 0;
-  for (const listing of listings) {
-    if (listing.expired || listing.expiresAt > now) continue;
-    listing.expired = true;
-    changed += 1;
+  let chan = 0;
+  for (const list3 of list2) {
+    if (list3.expired || list3.expiresAt > now) continue;
+    list3.expired = true;
+    chan += 1;
   }
-  if (changed > 0) {
+  if (chan > 0) {
     dirty = true;
-    persist();
+    pers();
   }
-  return changed;
+  return chan;
 };
 
-export const claimExpiredFor = (player: Player): number => {
-  const mine = listings.filter((row) => row.sellerId === player.id && row.expired);
+export const cef = (player: Player): number => {
+  const mine = list2.filter((row) => row.sellerId === player.id && row.expired);
   if (mine.length === 0) return 0;
-  const container = containerOf(player);
-  let returned = 0;
-  for (const listing of mine) {
-    const stack = deserializeItem(listing.item);
+  const container = co2(player);
+  let retu = 0;
+  for (const list3 of mine) {
+    const stack = di(list3.item);
     if (!stack) {
-      listings = listings.filter((row) => row.id !== listing.id);
-      returned += 1;
+      list2 = list2.filter((row) => row.id !== list3.id);
+      retu += 1;
       continue;
     }
     if (container) {
-      const leftover = container.addItem(stack);
-      if (leftover) {
+      const left3 = container.addItem(stack);
+      if (left3) {
         try {
-          player.dimension.spawnItem(leftover, player.location);
+          player.dimension.spawnItem(left3, player.location);
         } catch {
           continue;
         }
@@ -352,73 +352,73 @@ export const claimExpiredFor = (player: Player): number => {
         continue;
       }
     }
-    listings = listings.filter((row) => row.id !== listing.id);
-    returned += 1;
-    audit("market", "expired-return", player.name, `${listing.item.typeId.replace("minecraft:", "")} x${listing.item.amount} (${listing.id})`);
+    list2 = list2.filter((row) => row.id !== list3.id);
+    retu += 1;
+    audit("market", "expired-return", player.name, `${list3.item.typeId.replace("minecraft:", "")} x${list3.item.amount} (${list3.id})`);
   }
-  if (returned > 0) {
+  if (retu > 0) {
     dirty = true;
-    persist(true);
+    pers(true);
   }
-  return returned;
+  return retu;
 };
 
-export const marketPageSize = 10;
+export const mps = 10;
 
-export const marketLines = (viewer: Player, page: number): string[] => {
-  const open = openListings().sort((left, right) => left.price - right.price);
-  const pages = Math.max(1, Math.ceil(open.length / marketPageSize));
-  const current = clamp(page, 0, pages - 1);
-  const slice = open.slice(current * marketPageSize, current * marketPageSize + marketPageSize);
-  const lines = [t(viewer, "mkt.header", { page: current + 1, pages, count: open.length })];
+export const ml = (view2: Player, page: number): string[] => {
+  const open = ol().sort((left, righ) => left.price - righ.price);
+  const pages = Math.max(1, Math.ceil(open.length / mps));
+  const curr2 = clam2(page, 0, pages - 1);
+  const slice = open.slice(curr2 * mps, curr2 * mps + mps);
+  const lines = [t(view2, "mkt.header", { page: curr2 + 1, pages, count: open.length })];
   if (slice.length === 0) {
-    lines.push(t(viewer, "mkt.none"));
+    lines.push(t(view2, "mkt.none"));
     return lines;
   }
-  for (const listing of slice) {
+  for (const list3 of slice) {
     lines.push(
-      t(viewer, "mkt.line", {
-        id: listing.id,
-        item: listing.item.typeId.replace("minecraft:", ""),
-        amount: listing.item.amount,
-        flags: listing.item.enchant && listing.item.enchant.length > 0 ? t(viewer, "mkt.line.flags") : "",
-        price: listing.price,
-        seller: listing.sellerName,
-        days: Math.max(0, Math.round((listing.expiresAt - Date.now()) / 86_400_000)),
+      t(view2, "mkt.line", {
+        id: list3.id,
+        item: list3.item.typeId.replace("minecraft:", ""),
+        amount: list3.item.amount,
+        flags: list3.item.enchant && list3.item.enchant.length > 0 ? t(view2, "mkt.line.flags") : "",
+        price: list3.price,
+        seller: list3.sellerName,
+        days: Math.max(0, Math.round((list3.expiresAt - Date.now()) / 86_400_000)),
       }),
     );
   }
   return lines;
 };
 
-export const marketSearch = (text: string): Listing[] => {
-  const needle = text.trim().toLowerCase();
-  if (needle.length === 0) return openListings();
-  return openListings().filter(
-    (row) => row.item.typeId.toLowerCase().includes(needle) || row.sellerName.toLowerCase().includes(needle),
+export const ms2 = (text: string): list4[] => {
+  const need2 = text.trim().toLowerCase();
+  if (need2.length === 0) return ol();
+  return ol().filter(
+    (row) => row.item.typeId.toLowerCase().includes(need2) || row.sellerName.toLowerCase().includes(need2),
   );
 };
 
-export const flushMarket = (): void => {
-  persist();
+export const fm = (): void => {
+  pers();
 };
 
-export const marketRemove = (actor: string, id: string): boolean => {
-  const index = listings.findIndex((row) => row.id === id);
+export const mr2 = (actor: string, id: string): boolean => {
+  const index = list2.findIndex((row) => row.id === id);
   if (index < 0) return false;
-  const listing = listings[index];
-  listings.splice(index, 1);
+  const list3 = list2[index];
+  list2.splice(index, 1);
   dirty = true;
-  persist(true);
-  const stack = deserializeItem(listing.item);
+  pers(true);
+  const stack = di(list3.item);
   if (stack) {
     const lobby = world.getDimension("overworld");
     try {
-      lobby.spawnItem(stack, { x: CONFIG.lobby.x, y: CONFIG.lobby.y + 1, z: CONFIG.lobby.z });
+      lobby.spawnItem(stack, { x: conf3.lobby.x, y: conf3.lobby.y + 1, z: conf3.lobby.z });
     } catch (error) {
       log.error("market", `возврат в лобби: ${String(error)}`);
     }
   }
-  audit("market", "admin-remove", actor, `${listing.id} продавца ${listing.sellerName}: предмет возвращён в лобби`);
+  audit("market", "admin-remove", actor, `${list3.id} продавца ${list3.sellerName}: предмет возвращён в лобби`);
   return true;
 };

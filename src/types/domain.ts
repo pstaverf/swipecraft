@@ -1,6 +1,6 @@
 export type Lang = "ru" | "en";
 
-export type DetectorId =
+export type di3 =
   | "reach"
   | "attackRate"
   | "speed"
@@ -11,7 +11,7 @@ export type DetectorId =
   | "entitySpam"
   | "stackAnomaly";
 
-export interface Profile {
+export interface prof2 {
   name: string;
   lang: Lang;
   kills: number;
@@ -23,15 +23,14 @@ export interface Profile {
   banReason: string;
   banUntil: number;
   acScore: number;
-  flags: Partial<Record<DetectorId, number>>;
+  flags: Partial<Record<di3, number>>;
   rtpReadyAt: number;
   mobile: boolean;
-  /** секунды в мире с полуночи; playDay — индекс суток, к которым они относятся */
-  playToday: number;
+    playToday: number;
   playDay: number;
 }
 
-export interface AuditEntry {
+export interface ae4 {
   t: number;
   actor: string;
   action: string;
@@ -39,7 +38,7 @@ export interface AuditEntry {
   detail: string;
 }
 
-export interface SeasonState {
+export interface ss7 {
   index: number;
   startedAt: number;
   wipeArmed: boolean;
@@ -49,13 +48,13 @@ export interface SeasonState {
   code: string;
 }
 
-export interface BorderState {
+export interface bs2 {
   radius: number;
   updatedAt: number;
   week: number;
 }
 
-export interface DetectorConfig {
+export interface dc2 {
   enabled: boolean;
   weight: number;
   windowMs: number;
@@ -64,11 +63,11 @@ export interface DetectorConfig {
   mobileToleranceBonus: number;
 }
 
-export interface AcConfig {
+export interface ac4 {
   threshold: number;
   alertCooldownMs: number;
   decayPerMinute: number;
-  detectors: Record<DetectorId, DetectorConfig>;
+  detectors: Record<di3, dc2>;
   limits: {
     maxStackAmount: number;
     containerOpsPerWindow: number;
@@ -87,30 +86,24 @@ export interface AcConfig {
   };
 }
 
-export type DonorTier = "none" | "bronze" | "silver" | "gold";
+export type dt4 = "none" | "bronze" | "silver" | "gold";
 
-export type Rarity = "common" | "rare" | "epic" | "legendary";
+export type rari = "common" | "rare" | "epic" | "legendary";
 
-export type CaseId = "basic" | "elite";
+export type ci7 = "basic" | "elite";
 
-export type ClanRole = "leader" | "officer" | "member";
+export type cr5 = "leader" | "officer" | "member";
 
-export interface PlayerMeta {
+export interface pm2 {
   name: string;
   updatedAt: number;
   joinedAt: number;
   playSeconds: number;
   banned: boolean;
-  /**
-   * Ранги: rankOwned — всё собранное, rank — законсервированный лучший (его читает
-   * nameTag), rankAt — когда лучший сменился. Лучший выводится из rankOwned, а rank —
-   * только кэш, который ranks.ts чинит на чтении.
-   */
-  rank: string;
+    rank: string;
   rankAt: number;
   rankOwned: string[];
-  /** готовый цветной префикс над головой; владеет им ranks.ts (пусто, если рангов нет) */
-  rankTag: string;
+    rankTag: string;
   coins: number;
   lockedCoins: number;
   lockedUntil: number;
@@ -132,13 +125,13 @@ export interface PlayerMeta {
   pvpKills: number;
   pvpDeaths: number;
   streakAt: number;
-  donorTier: DonorTier;
+  donorTier: dt4;
   donorUntil: number;
   dailyDay: number;
   dailyStreak: number;
   quests: Record<string, number>;
   claimedQuests: Record<string, number>;
-  cosmetics: CosmeticState;
+  cosmetics: cs2;
   refCode: string;
   refBy: string;
   refBoundAt: number;
@@ -151,12 +144,12 @@ export interface PlayerMeta {
   donBlockReason: string;
 }
 
-export interface QuarryDrop {
+export interface qd {
   typeId: string;
   amount: number;
 }
 
-export interface QuarryRow {
+export interface qr2 {
   id: string;
   ownerId: string;
   ownerName: string;
@@ -165,76 +158,70 @@ export interface QuarryRow {
   topY: number;
   createdAt: number;
   season: number;
-  /** индекс следующей ячейки в детерминированном порядке сканирования */
-  scan: number;
+    scan: number;
   mined: number;
   skipped: number;
-  /** буфер заполнен: копать некуда, пока игрок не заберёт добычу */
-  full: boolean;
-  buffer: QuarryDrop[];
+    full: boolean;
+  buffer: qd[];
 }
 
-export type TotemTierId = "whisper" | "oath" | "ash";
+export type tti2 = "whisper" | "oath" | "ash";
 
-export interface TotemEffectSpec {
+export interface tes {
   id: string;
   seconds: number;
   amplifier: number;
 }
 
-export interface TotemTierSpec {
+export interface tts {
   coinCost: number;
   emeralds: number;
   charges: number;
-  effects: TotemEffectSpec[];
+  effects: tes[];
 }
 
-/** Запись реестра тотемов: носитель истины о том, сколько спасений ещё «живёт» в предмете. */
-export interface TotemRow {
+export interface tr6 {
   serial: string;
-  tier: TotemTierId;
+  tier: tti2;
   charges: number;
   forgedAt: number;
   forgedBy: string;
   season: number;
-  /** 0 = активен; иначе момент, когда заряд кончился (запись доживает до прунинга) */
-  spentAt: number;
+    spentAt: number;
 }
 
-export interface TotemDayCounter {
+export interface tdc {
   day: string;
   saves: number;
   forges: number;
 }
 
-export interface TotemRegistry {
+export interface tr {
   season: number;
-  rows: TotemRow[];
-  day: Record<string, TotemDayCounter>;
+  rows: tr6[];
+  day: Record<string, tdc>;
   lastSave: Record<string, number>;
 }
 
-/** Ответ модов тотемов: ключ словаря + параметры, как в `QuarryResult`. */
-export interface TotemResult {
+export interface tr4 {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
-export interface TotemTierView {
-  id: TotemTierId;
+export interface ttv {
+  id: tti2;
   charges: number;
   coinCost: number;
   emeralds: number;
-  effects: TotemEffectSpec[];
+  effects: tes[];
 }
 
-export type SpawnBuildMode = "build" | "repair";
+export type sbm = "build" | "repair";
 
-export interface SpawnBuildState {
-  mode: SpawnBuildMode;
-  /** индекс следующей ячейки blueprint'а в очереди на запись */
-  cursor: number;
+export interface sbs {
+  mode: sbm;
+    cursor: number;
   total: number;
   written: number;
   running: boolean;
@@ -242,21 +229,13 @@ export interface SpawnBuildState {
   lastCheckAt: number;
   missing: number;
   season: number;
-  /**
-   * «Генеральная уборка»: после blueprint'а пройтись ещё и по объёму площади, который по
-   * плану обязан быть пустым. Ставится только на repair — при строительтве после вайпа
-   * там и так воздух, а 4700 чтений блока лишний груз серверу.
-   */
-  sweep: boolean;
-  /** курсор фазы зачистки (в индексах spawnClearCells) */
-  clearCursor: number;
-  /** сколько «чужих» блоков убрано текущей уборкой */
-  cleared: number;
-  /** чужие блоки, найденные последней проверкой (внутри площади, но вне blueprint'а) */
-  foreign: number;
+    sweep: boolean;
+    clearCursor: number;
+    cleared: number;
+    foreign: number;
 }
 
-export interface EcoTunables {
+export interface et {
   transferFeePercent: number;
   marketCommissionPercent: number;
   mintCapPerDay: number;
@@ -272,28 +251,21 @@ export interface EcoTunables {
   queueSoftCap: number;
   queueReleaseAt: number;
   donorTrailsEnabled: boolean;
-  /** стоп-кран авто-шахты: карьеры перестают копать на следующем такте */
-  quarryEnabled: boolean;
-  /** стоп-кран тотемов: обряд недоступен, спасение не срабатывает, реестр не трогается */
-  totemsEnabled: boolean;
-  /** защита спавна: ломать/ставить/взрывать в лобби нельзя никому, включая админов */
-  spawnProtectEnabled: boolean;
-  /** стоп-кран рангов: префикс не навешивается, из кейса ранг не выпадает */
-  ranksEnabled: boolean;
-  /** персональная строка статистики под хотбаром */
-  hudBarEnabled: boolean;
-  /** общий сайдбар (правая панель): на Bedrock это единственный HUD-текст, доступный сразу
-   * всем, поэтому строки серверные, а не личные */
-  hudSidebarEnabled: boolean;
+    quarryEnabled: boolean;
+    totemsEnabled: boolean;
+    spawnProtectEnabled: boolean;
+    ranksEnabled: boolean;
+    hudBarEnabled: boolean;
+    hudSidebarEnabled: boolean;
 }
 
-export interface EcoAccount {
+export interface ea2 {
   name: string;
   coins: number;
 }
 
-export interface EcoLedger {
-  accounts: Record<string, EcoAccount>;
+export interface el2 {
+  accounts: Record<string, ea2>;
   minted: number;
   burned: number;
   fees: number;
@@ -302,7 +274,7 @@ export interface EcoLedger {
   txCount: number;
 }
 
-export interface TxRecord {
+export interface tr7 {
   t: number;
   from: string;
   to: string;
@@ -311,7 +283,7 @@ export interface TxRecord {
   kind: string;
 }
 
-export interface SerializedItem {
+export interface si2 {
   typeId: string;
   amount: number;
   nameTag?: string;
@@ -319,28 +291,28 @@ export interface SerializedItem {
   enchant?: { id: string; level: number }[];
 }
 
-export interface Listing {
+export interface list4 {
   id: string;
   sellerId: string;
   sellerName: string;
-  item: SerializedItem;
+  item: si2;
   price: number;
   createdAt: number;
   expiresAt: number;
   expired: boolean;
 }
 
-export interface ClanMember {
+export interface cm2 {
   id: string;
   name: string;
-  role: ClanRole;
+  role: cr5;
   joinedAt: number;
   lastSeen: number;
   kills: number;
   points: number;
 }
 
-export interface ClanWar {
+export interface cw2 {
   clanId: string;
   startedAt: number;
   endsAt: number;
@@ -352,14 +324,14 @@ export interface ClanWar {
   settled: boolean;
 }
 
-export interface ClanHome {
+export interface ch {
   x: number;
   y: number;
   z: number;
   dimensionId: string;
 }
 
-export interface ClanDoc {
+export interface cd7 {
   id: string;
   name: string;
   tag: string;
@@ -367,10 +339,10 @@ export interface ClanDoc {
   updatedAt: number;
   board: string;
   bank: number;
-  home?: ClanHome;
-  members: ClanMember[];
+  home?: ch;
+  members: cm2[];
   invites: { id: string; name: string; at: number; by: string }[];
-  wars: ClanWar[];
+  wars: cw2[];
   score: number;
   wins: number;
   losses: number;
@@ -381,46 +353,46 @@ export interface ClanDoc {
   homeReadyAt: Record<string, number>;
 }
 
-export interface ClansIndex {
+export interface ci2 {
   clanIds: string[];
   byPlayer: Record<string, string>;
   names: Record<string, string>;
   totalBytes: number;
 }
 
-export interface CaseEntry {
+export interface ce5 {
   item: string;
   min: number;
   max: number;
   weight: number;
-  rarity: Rarity;
+  rarity: rari;
   enchant?: { id: string; level: number }[];
 }
 
-export interface CaseDef {
+export interface cd6 {
   label: string;
   priceCoins: number;
   priceKeys: number;
   rolls: number;
-  pool: CaseEntry[];
+  pool: ce5[];
 }
 
-export interface CaseLogEntry {
+export interface cle {
   t: number;
   player: string;
-  caseId: CaseId;
+  caseId: ci7;
   item: string;
   amount: number;
-  rarity: Rarity;
+  rarity: rari;
   paid: number;
   pity: boolean;
 }
 
-export interface DonationRequest {
+export interface dr {
   id: string;
   playerId: string;
   player: string;
-  tier: DonorTier;
+  tier: dt4;
   days: number;
   note: string;
   at: number;
@@ -428,45 +400,40 @@ export interface DonationRequest {
   by: string;
 }
 
-export type CosmeticKind = "trail" | "prefix" | "suffix" | "join";
+export type ck = "trail" | "prefix" | "suffix" | "join";
 
-/**
- * Ранг — чистая косметика: префикс над головой и строка в таблице статуса.
- * order задаёт лестницу (больше = старше) и порядок в сайдбаре; weight = 0 значит
- * «из кейса не выпадает» (так помечен стартовый ранг).
- */
-export interface RankDef {
+export interface rd5 {
   id: string;
   order: number;
   label: string;
   tag: string;
-  rarity: Rarity;
+  rarity: rari;
   weight: number;
 }
 
-export interface CosmeticDef {
+export interface cd4 {
   id: string;
-  kind: CosmeticKind;
+  kind: ck;
   label: string;
   priceCoins: number;
   weight: number;
-  rarity: Rarity;
+  rarity: rari;
   value: string;
 }
 
-export interface CosmeticState {
+export interface cs2 {
   owned: string[];
   rolls: number;
-  equipped: Record<CosmeticKind, string>;
+  equipped: Record<ck, string>;
 }
 
-export interface ReferralRow {
+export interface rr2 {
   code: string;
   playerId: string;
   name: string;
 }
 
-export interface ReferralLogRow {
+export interface rlr {
   t: number;
   kind: "bind" | "reward" | "reject" | "reset";
   referrer: string;
@@ -474,7 +441,7 @@ export interface ReferralLogRow {
   detail: string;
 }
 
-export interface DonationGoal {
+export interface dg {
   label: string;
   target: number;
   raised: number;
@@ -482,7 +449,7 @@ export interface DonationGoal {
   paidAt: number;
 }
 
-export interface ReceiptRow {
+export interface rr3 {
   t: number;
   playerId: string;
   name: string;
@@ -492,7 +459,7 @@ export interface ReceiptRow {
   by: string;
 }
 
-export interface TopRow {
+export interface tr10 {
   id: string;
   name: string;
   kills: number;

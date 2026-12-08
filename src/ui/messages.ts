@@ -1,6 +1,6 @@
-import { addDict } from "../kernel/i18n";
+import { ad } from "../kernel/i18n";
 
-addDict("ru", {
+ad("ru", {
   "ui.wallet": "§6Кошелёк",
   "ui.transfer": "Перевести монеты",
   "ui.sell.held": "Продержать предмет из руки",
@@ -161,7 +161,7 @@ addDict("ru", {
   "hud.tip": "Строка статуса: /sw:hud on | off | rows | sidebar",
 });
 
-addDict("en", {
+ad("en", {
   "ui.wallet": "§6Wallet",
   "ui.transfer": "Transfer coins",
   "ui.sell.held": "Sell the held item",

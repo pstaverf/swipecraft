@@ -1,65 +1,65 @@
 import { Player } from "@minecraft/server";
 import { audit } from "../security/audit";
-import { announceTo, eligibleForReward } from "./api";
-import { EVENTS } from "./config";
-import { giveStacks, rollTable } from "./loot";
-import type { EventId, LootTable, PendingReward } from "./types";
+import { at2, efr } from "./api";
+import { even } from "./config";
+import { gs, rt5 } from "./loot";
+import type { ei5, lt2, pr3 } from "./types";
 
-export type { PendingReward };
+export type { pr3 };
 
-const MAX_AGE_MS = 7 * 24 * 60 * 60_000;
-const queue: PendingReward[] = [];
+const mam = 7 * 24 * 60 * 60_000;
+const queue: pr3[] = [];
 
-const TABLES: Partial<Record<EventId, LootTable>> = {
-  koth: EVENTS.koth.loot,
-  bossraid: EVENTS.bossraid.loot,
-  bountyhunt: EVENTS.bountyhunt.loot,
+const tabl: Partial<Record<ei5, lt2>> = {
+  koth: even.koth.loot,
+  bossraid: even.bossraid.loot,
+  bountyhunt: even.bountyhunt.loot,
 };
 
-export const pendingQueue = (): PendingReward[] => queue;
+export const pq = (): pr3[] => queue;
 
-export const loadPending = (items: PendingReward[]): void => {
+export const lp2 = (items: pr3[]): void => {
   queue.length = 0;
-  const cutoff = Date.now() - MAX_AGE_MS;
+  const cuto = Date.now() - mam;
   for (const item of items) {
     if (!item || typeof item.playerId !== "string") continue;
-    if (!TABLES[item.event]) continue;
-    if (typeof item.at !== "number" || item.at < cutoff) continue;
+    if (!tabl[item.event]) continue;
+    if (typeof item.at !== "number" || item.at < cuto) continue;
     queue.push(item);
   }
 };
 
-export const queuePending = (player: Player, event: EventId, reason: string): void => {
-  if (!TABLES[event]) return;
+export const qp = (player: Player, event: ei5, reason: string): void => {
+  if (!tabl[event]) return;
   if (queue.some((item) => item.playerId === player.id && item.event === event)) return;
   queue.push({ playerId: player.id, playerName: player.name, event, reason, at: Date.now() });
   audit("events", "reward-pending", player.name, `${event}: ${reason}`);
 };
 
-export const queuePendingById = (playerId: string, playerName: string, event: EventId, reason: string): void => {
-  if (!TABLES[event]) return;
+export const qpbi = (playerId: string, playerName: string, event: ei5, reason: string): void => {
+  if (!tabl[event]) return;
   if (queue.some((item) => item.playerId === playerId && item.event === event)) return;
   queue.push({ playerId, playerName, event, reason, at: Date.now() });
   audit("events", "reward-pending", playerName, `${event}: ${reason}`);
 };
 
-export const flushPendingFor = (player: Player): number => {
+export const fpf = (player: Player): number => {
   const due = queue.filter((item) => item.playerId === player.id);
   if (due.length === 0) return 0;
-  if (!eligibleForReward(player)) return -due.length;
+  if (!efr(player)) return -due.length;
   let granted = 0;
   for (const item of due) {
-    const table = TABLES[item.event];
-    if (!table) continue;
-    const stacks = rollTable(table);
-    giveStacks(player, stacks);
+    const tabl2 = tabl[item.event];
+    if (!tabl2) continue;
+    const stacks = rt5(tabl2);
+    gs(player, stacks);
     const index = queue.indexOf(item);
     if (index >= 0) queue.splice(index, 1);
     granted += 1;
-    announceTo(player, "ev.pending", { count: stacks.length });
+    at2(player, "ev.pending", { count: stacks.length });
     audit("events", "reward-pending-paid", player.name, `${item.event}: ${item.reason}`);
   }
   return granted;
 };
 
-export const pendingCount = (): number => queue.length;
+export const pc2 = (): number => queue.length;

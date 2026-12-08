@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { registerCommands } from "../commands/registry";
+import { rc } from "../commands/registry";
 import { log } from "../kernel/logger";
 import * as i18nProbe from "../kernel/i18n";
 import * as utilProbe from "../kernel/util";
@@ -10,11 +10,11 @@ import * as uiMessagesProbe from "../ui/messages";
 import * as metaMessagesProbe from "../meta/messages";
 import * as cosmeticsProbe from "../meta/cosmetics";
 import * as quarryProbe from "../world/quarry";
-import * as spawnBuildProbe from "../world/spawnbuild";
+import * as sbp from "../world/spawnbuild";
 import * as totemsProbe from "../world/totems";
 import * as anticheatProbe from "../security/anticheat";
 import * as spawnProbe from "../world/spawn";
-import * as ranksProbe from "../meta/ranks";
+import * as rp5 from "../meta/ranks";
 import * as economyProbe from "../meta/economy";
 import * as hudProbe from "../ui/hud";
 
@@ -30,18 +30,18 @@ globalThis.__swipecraftProbe = {
   metaMessages: metaMessagesProbe,
   cosmetics: cosmeticsProbe,
   quarry: quarryProbe,
-  spawnBuild: spawnBuildProbe,
+  spawnBuild: sbp,
   totems: totemsProbe,
   anticheat: anticheatProbe,
   spawn: spawnProbe,
-  ranks: ranksProbe,
+  ranks: rp5,
   economy: economyProbe,
   hud: hudProbe,
 };
 
 system.beforeEvents.startup.subscribe((event) => {
   try {
-    registerCommands(event);
+    rc(event);
   } catch (error) {
     log.error("startup", `не удалось зарегистрировать команды: ${String(error)}`);
   }

@@ -1,39 +1,39 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { CURRENCY, CASE_ECONOMY, CASE_IDS } from "../meta/config";
-import type { CaseId } from "../types/domain";
-import { sendPaged, busyNote } from "./common";
-import { caseLogFor, casePrice, oddsLines, openCase } from "../meta/cases";
-import { openMenu } from "./menu";
+import { curr, ce2, ci6 } from "../meta/config";
+import type { ci7 } from "../types/domain";
+import { sendPaged, bn } from "./common";
+import { clf, cp4, ol2, oc6 } from "../meta/cases";
+import { om4 } from "./menu";
 
-const isCaseId = (value: string | undefined): value is CaseId => value !== undefined && (CASE_IDS as string[]).includes(value);
+const ici = (value: string | undefined): value is ci7 => value !== undefined && (ci6 as string[]).includes(value);
 
-const fivePullPrice = (caseId: CaseId): number => {
-  const price = casePrice(caseId);
-  const percent = 100 - CASE_ECONOMY.fivePullDiscountPercent;
+const fpp = (caseId: ci7): number => {
+  const price = cp4(caseId);
+  const percent = 100 - ce2.fivePullDiscountPercent;
   return Math.max(1, Math.round((price.coins * 5 * percent) / 100));
 };
 
-const caseName = (player: Player, caseId: CaseId): string => t(player, `case.name.${caseId}`);
+const cn3 = (player: Player, caseId: ci7): string => t(player, `case.name.${caseId}`);
 
-const pull = async (player: Player, caseId: CaseId, count: number, useKeys: boolean): Promise<void> => {
-  const result = openCase(player, caseId, count, useKeys);
+const pull = async (player: Player, caseId: ci7, count: number, uk: boolean): Promise<void> => {
+  const result = oc6(player, caseId, count, uk);
   player.sendMessage(t(player, result.key, result.params));
   if (result.lines && result.lines.length > 0) sendPaged(player, result.lines);
-  if (result.ok) await openCaseDetail(player, caseId);
+  if (result.ok) await ocd(player, caseId);
 };
 
-const openCaseDetail = async (player: Player, caseId: CaseId): Promise<void> => {
-  await safeRunAsync("ui:case:detail", async () => {
-    const price = casePrice(caseId);
-    const actions = ["coins1", "coins5", "keys1", "log", "list", "menu"];
+const ocd = async (player: Player, caseId: ci7): Promise<void> => {
+  await sra("ui:case:detail", async () => {
+    const price = cp4(caseId);
+    const acti = ["coins1", "coins5", "keys1", "log", "list", "menu"];
     const form = new ActionFormData()
-      .title(`${caseName(player, caseId)} · ${price.coins} ${CURRENCY.symbol} / ${price.keys} ${t(player, "case.keys.word")}`)
-      .body(oddsLines(player, caseId).join("\n").slice(0, 1800))
-      .button(`${t(player, "ui.case.open.coins")} ×1 · ${price.coins} ${CURRENCY.symbol}`)
-      .button(`${t(player, "ui.case.open.coins")} ×5 · ${fivePullPrice(caseId)} ${CURRENCY.symbol}`)
+      .title(`${cn3(player, caseId)} · ${price.coins} ${curr.symbol} / ${price.keys} ${t(player, "case.keys.word")}`)
+      .body(ol2(player, caseId).join("\n").slice(0, 1800))
+      .button(`${t(player, "ui.case.open.coins")} ×1 · ${price.coins} ${curr.symbol}`)
+      .button(`${t(player, "ui.case.open.coins")} ×5 · ${fpp(caseId)} ${curr.symbol}`)
       .button(`${t(player, "ui.case.open.keys")} ×1 · ${price.keys}`)
       .button(t(player, "ui.case.log"))
       .button(t(player, "ui.cases"))
@@ -41,10 +41,10 @@ const openCaseDetail = async (player: Player, caseId: CaseId): Promise<void> => 
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "coins1":
         await pull(player, caseId, 1, false);
         return;
@@ -55,45 +55,45 @@ const openCaseDetail = async (player: Player, caseId: CaseId): Promise<void> => 
         await pull(player, caseId, 1, true);
         return;
       case "log":
-        sendPaged(player, caseLogFor(player.name, 10));
+        sendPaged(player, clf(player.name, 10));
         return;
       case "list":
-        await openCases(player);
+        await oc5(player);
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };
 
-export const openCases = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:cases", async () => {
-    const actions: string[] = [];
+export const oc5 = async (player: Player): Promise<void> => {
+  await sra("ui:cases", async () => {
+    const acti: string[] = [];
     const form = new ActionFormData().title(t(player, "ui.cases")).body(t(player, "case.note"));
-    for (const caseId of CASE_IDS) {
-      const price = casePrice(caseId);
-      form.button(`${caseId === "basic" ? "§f" : "§d"}${caseName(player, caseId)} · ${price.coins} ${CURRENCY.symbol}${price.keys > 0 ? ` / ${price.keys} ${t(player, "case.keys.word")}` : ""}`);
-      actions.push(caseId);
+    for (const caseId of ci6) {
+      const price = cp4(caseId);
+      form.button(`${caseId === "basic" ? "§f" : "§d"}${cn3(player, caseId)} · ${price.coins} ${curr.symbol}${price.keys > 0 ? ` / ${price.keys} ${t(player, "case.keys.word")}` : ""}`);
+      acti.push(caseId);
     }
     form.button(t(player, "ui.case.log"));
-    actions.push("log");
+    acti.push("log");
     form.button(t(player, "ui.menu"));
-    actions.push("menu");
+    acti.push("menu");
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "log") {
-      sendPaged(player, caseLogFor(player.name, 12));
+      sendPaged(player, clf(player.name, 12));
       return;
     }
     if (action === "menu") {
-      await openMenu(player);
+      await om4(player);
       return;
     }
-    if (isCaseId(action)) await openCaseDetail(player, action);
+    if (ici(action)) await ocd(player, action);
   });
 };

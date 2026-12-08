@@ -1,6 +1,6 @@
-import { addDict } from "../kernel/i18n";
+import { ad } from "../kernel/i18n";
 
-addDict("ru", {
+ad("ru", {
   "ev.sched.5.title": "§eИвент через 5 минут",
   "ev.sched.5.subtitle": "{name}",
   "ev.sched.1.title": "§cИвент через 1 минуту",
@@ -89,7 +89,7 @@ addDict("ru", {
   "ev.admin.unknown": "§cНеизвестный ивент: {id}",
 });
 
-addDict("en", {
+ad("en", {
   "ev.sched.5.title": "§eEvent in 5 minutes",
   "ev.sched.5.subtitle": "{name}",
   "ev.sched.1.title": "§cEvent in 1 minute",

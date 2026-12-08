@@ -1,158 +1,157 @@
 import { Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { distance3d, uniqueId } from "../kernel/util";
-import { audit, notifyAdmins } from "../security/audit";
-import { DONATIONS, META_KEYS, QUEUE } from "./config";
-import { getTunables, grantKeys, metaOf, mintToId } from "./economy";
-import { allMeta, getMeta, markDirty, peekMeta } from "./balances";
-import { addReceipt, applyIdentity, grantRolls, receiptsCount, spawnTrailFor } from "./cosmetics";
+import { lwj, swj } from "../kernel/store";
+import { d3, uniqueId } from "../kernel/util";
+import { audit, na } from "../security/audit";
+import { dona, mk2, queu } from "./config";
+import { getTunables, gk, metaOf, mti } from "./economy";
+import { am, gm2, md3, pm3 } from "./balances";
+import { ar5, ai, gr3, rc2, stf } from "./cosmetics";
 import "./messages";
-import type { DonationGoal, DonationRequest, DonorTier } from "../types/domain";
+import type { dg, dr, dt4 } from "../types/domain";
 
-interface GrantRow {
+interface gr5 {
   t: number;
   actor: string;
   player: string;
   playerId: string;
-  tier: DonorTier;
+  tier: dt4;
   days: number;
   note: string;
 }
 
-interface UsageRow {
+interface ur2 {
   month: number;
   gifts: number;
   noticeAt: number;
 }
 
-const TIERS: DonorTier[] = ["none", "bronze", "silver", "gold"];
-const DAY_MS = 86_400_000;
+const tier2: dt4[] = ["none", "bronze", "silver", "gold"];
+const dm2 = 86_400_000;
 
-let requests: DonationRequest[] = [];
-let grants: GrantRow[] = [];
-let usage: Record<string, UsageRow> = {};
+let requ: dr[] = [];
+let gran: gr5[] = [];
+let usag: Record<string, ur2> = {};
 let dirty = false;
 
-const waiting = new Map<string, { name: string; at: number }>();
+const wait = new Map<string, { name: string; at: number }>();
 
-const emptyGoal = (): DonationGoal => ({ label: "", target: 0, raised: 0, deadline: 0, paidAt: 0 });
+const eg = (): dg => ({ label: "", target: 0, raised: 0, deadline: 0, paidAt: 0 });
 
-let goal: DonationGoal = emptyGoal();
+let goal: dg = eg();
 
-export const donorTiers = (): DonorTier[] => TIERS;
+export const dt3 = (): dt4[] => tier2;
 
-export const isDonorTier = (value: string): value is DonorTier => (TIERS as string[]).includes(value);
+export const idt = (value: string): value is dt4 => (tier2 as string[]).includes(value);
 
-const monthKey = (): number => {
+const mk3 = (): number => {
   const now = new Date();
   return now.getFullYear() * 12 + now.getMonth();
 };
 
-const findOnline = (playerId: string): Player | undefined => {
+const fo = (playerId: string): Player | undefined => {
   for (const player of world.getAllPlayers()) {
     if (player.id === playerId) return player;
   }
   return undefined;
 };
 
-export const tierById = (playerId: string): DonorTier => {
-  const record = peekMeta(playerId);
+export const tbi = (playerId: string): dt4 => {
+  const record = pm3(playerId);
   if (!record || record.donorTier === "none") return "none";
   return record.donorUntil > Date.now() ? record.donorTier : "none";
 };
 
-export const tierOf = (player: Player): DonorTier => {
-  const tier = tierById(player.id);
+export const to2 = (player: Player): dt4 => {
+  const tier = tbi(player.id);
   const meta = metaOf(player);
   if (meta.donorTier !== tier) {
     meta.donorTier = tier;
     if (tier === "none") {
       meta.donorUntil = 0;
-      //тариф истёк прямо в сессии — иначе донер ходит с чужим префиксом до ребайна
-      refreshNameTag(player);
+            rnt(player);
     }
-    markDirty(player.id);
+    md3(player.id);
   }
   return tier;
 };
 
-export const donorDaysLeft = (player: Player): number => {
+export const ddl = (player: Player): number => {
   const meta = metaOf(player);
   if (meta.donorTier === "none" || meta.donorUntil <= Date.now()) return 0;
-  return Math.max(0, Math.ceil((meta.donorUntil - Date.now()) / DAY_MS));
+  return Math.max(0, Math.ceil((meta.donorUntil - Date.now()) / dm2));
 };
 
-export const tierInfo = (tier: DonorTier): { price: number; days: number; prefix: string; queuePriority: boolean; particles: boolean; rolls: number } => ({
-  price: DONATIONS.tiers[tier].price * DONATIONS.priceMultiplierRub,
-  days: DONATIONS.tiers[tier].days,
-  prefix: DONATIONS.tiers[tier].prefix,
-  queuePriority: DONATIONS.tiers[tier].queuePriority,
-  particles: DONATIONS.tiers[tier].particles,
-  rolls: DONATIONS.tiers[tier].giftRolls,
+export const ti = (tier: dt4): { price: number; days: number; prefix: string; queuePriority: boolean; particles: boolean; rolls: number } => ({
+  price: dona.tiers[tier].price * dona.priceMultiplierRub,
+  days: dona.tiers[tier].days,
+  prefix: dona.tiers[tier].prefix,
+  queuePriority: dona.tiers[tier].queuePriority,
+  particles: dona.tiers[tier].particles,
+  rolls: dona.tiers[tier].giftRolls,
 });
 
-export const isPriorityPlayer = (player: Player): boolean => {
-  const tier = tierOf(player);
+export const ipp = (player: Player): boolean => {
+  const tier = to2(player);
   if (tier === "none") return false;
-  return DONATIONS.tiers[tier].queuePriority;
+  return dona.tiers[tier].queuePriority;
 };
 
-const persist = (force = false): void => {
+const pers = (force = false): void => {
   if (!dirty && !force) return;
-  saveWorldJson(META_KEYS.donRequests, requests);
-  saveWorldJson(META_KEYS.donGrants, grants);
-  saveWorldJson(META_KEYS.donUsage, usage);
-  saveWorldJson(META_KEYS.donGoal, goal);
+  swj(mk2.donRequests, requ);
+  swj(mk2.donGrants, gran);
+  swj(mk2.donUsage, usag);
+  swj(mk2.donGoal, goal);
   dirty = false;
 };
 
-export const loadDonations = (): void => {
-  const storedRequests = loadWorldJson<DonationRequest[] | undefined>(META_KEYS.donRequests, undefined);
-  if (Array.isArray(storedRequests)) {
-    requests = storedRequests.filter((row): row is DonationRequest => !!row && typeof row.playerId === "string" && isDonorTier(String(row.tier)));
+export const ld2 = (): void => {
+  const sr = lwj<dr[] | undefined>(mk2.donRequests, undefined);
+  if (Array.isArray(sr)) {
+    requ = sr.filter((row): row is dr => !!row && typeof row.playerId === "string" && idt(String(row.tier)));
   }
-  const storedGrants = loadWorldJson<GrantRow[] | undefined>(META_KEYS.donGrants, undefined);
-  if (Array.isArray(storedGrants)) {
-    grants = storedGrants.filter((row): row is GrantRow => !!row && typeof row.t === "number" && isDonorTier(String(row.tier)));
+  const sg = lwj<gr5[] | undefined>(mk2.donGrants, undefined);
+  if (Array.isArray(sg)) {
+    gran = sg.filter((row): row is gr5 => !!row && typeof row.t === "number" && idt(String(row.tier)));
   }
-  const storedUsage = loadWorldJson<Record<string, UsageRow> | undefined>(META_KEYS.donUsage, undefined);
-  if (storedUsage && typeof storedUsage === "object") {
-    usage = {};
-    for (const [id, row] of Object.entries(storedUsage)) {
+  const su = lwj<Record<string, ur2> | undefined>(mk2.donUsage, undefined);
+  if (su && typeof su === "object") {
+    usag = {};
+    for (const [id, row] of Object.entries(su)) {
       if (!row || typeof row !== "object") continue;
-      usage[id] = { month: Number(row.month) || 0, gifts: Number((row as unknown as { gifts: number }).gifts ?? (row as unknown as { keys: number }).keys) || 0, noticeAt: Number(row.noticeAt) || 0 };
+      usag[id] = { month: Number(row.month) || 0, gifts: Number((row as unknown as { gifts: number }).gifts ?? (row as unknown as { keys: number }).keys) || 0, noticeAt: Number(row.noticeAt) || 0 };
     }
   }
-  const storedGoal = loadWorldJson<DonationGoal | undefined>(META_KEYS.donGoal, undefined);
-  if (storedGoal && typeof storedGoal === "object") goal = { ...emptyGoal(), ...storedGoal };
+  const sg2 = lwj<dg | undefined>(mk2.donGoal, undefined);
+  if (sg2 && typeof sg2 === "object") goal = { ...eg(), ...sg2 };
 };
 
-export const applyTier = (actor: string, playerId: string, playerName: string, tier: DonorTier, days: number, note: string): string => {
-  const known = peekMeta(playerId) !== undefined || findOnline(playerId) !== undefined;
-  const meta = getMeta(playerId, playerName);
+export const at4 = (actor: string, playerId: string, playerName: string, tier: dt4, days: number, note: string): string => {
+  const know = pm3(playerId) !== undefined || fo(playerId) !== undefined;
+  const meta = gm2(playerId, playerName);
   if (tier !== "none" && meta.donBlockUntil > Date.now()) {
     audit("donate", "blocked", playerName, `${tier} ${days}д от ${actor}: спорный платёж`);
-    notifyAdmins(`[donate] выдача ${playerName} заблокирована: ${meta.donBlockReason || "спорный платёж"} до ${new Date(meta.donBlockUntil).toISOString().slice(0, 10)}`);
+    na(`[donate] выдача ${playerName} заблокирована: ${meta.donBlockReason || "спорный платёж"} до ${new Date(meta.donBlockUntil).toISOString().slice(0, 10)}`);
     return `выдача заблокирована: спорный платёж до ${new Date(meta.donBlockUntil).toISOString().slice(0, 10)} (причина: ${meta.donBlockReason || "—"})`;
   }
   meta.donorTier = tier;
-  meta.donorUntil = tier === "none" ? 0 : Math.max(Date.now(), meta.donorUntil) + Math.max(1, days) * DAY_MS;
+  meta.donorUntil = tier === "none" ? 0 : Math.max(Date.now(), meta.donorUntil) + Math.max(1, days) * dm2;
   meta.updatedAt = Date.now();
-  markDirty(playerId);
-  grants.push({ t: Date.now(), actor, player: playerName, playerId, tier, days, note });
-  if (grants.length > DONATIONS.grantsMax) grants = grants.slice(-DONATIONS.grantsMax);
+  md3(playerId);
+  gran.push({ t: Date.now(), actor, player: playerName, playerId, tier, days, note });
+  if (gran.length > dona.grantsMax) gran = gran.slice(-dona.grantsMax);
   dirty = true;
-  persist(true);
+  pers(true);
   audit("donate", tier === "none" ? "revoke" : "grant", playerName, `${tier} ${days}д от ${actor}${note ? ` (${note})` : ""}`);
-  const online = findOnline(playerId);
-  if (online) refreshNameTag(online);
+  const online = fo(playerId);
+  if (online) rnt(online);
   if (tier !== "none") {
-    addRaised(Math.round((tierInfo(tier).price * days) / DONATIONS.tiers[tier].days), actor, `заявка/выдача ${playerName}`);
-    addReceipt(playerId, meta.name, `${tier} ${days} дн.`, "donate", Math.round((tierInfo(tier).price * days) / DONATIONS.tiers[tier].days), actor);
+    ar7(Math.round((ti(tier).price * days) / dona.tiers[tier].days), actor, `заявка/выдача ${playerName}`);
+    ar5(playerId, meta.name, `${tier} ${days} дн.`, "donate", Math.round((ti(tier).price * days) / dona.tiers[tier].days), actor);
   }
-  if (tier !== "none") autoGrantGiftById(playerId, playerName);
+  if (tier !== "none") aggb(playerId, playerName);
   if (online) {
     try {
       online.sendMessage(
@@ -164,32 +163,32 @@ export const applyTier = (actor: string, playerId: string, playerName: string, t
       log.debug("donate", `notify: ${String(error)}`);
     }
   }
-  if (note.trim().length === 0 && tier !== "none" && DONATIONS.requireNote) {
+  if (note.trim().length === 0 && tier !== "none" && dona.requireNote) {
     return `выдача проведена, но без комментария: укажи ID платежа в заметке (${playerName} → ${tier})`;
   }
-  return known ? `готово: ${playerName} → ${tier}` : `готово: ${playerName} → ${tier} (новая запись)`;
+  return know ? `готово: ${playerName} → ${tier}` : `готово: ${playerName} → ${tier} (новая запись)`;
 };
 
-export const revokeTier = (actor: string, target: Player): string => applyTier(actor, target.id, target.name, "none", 0, "отозвано админом");
+export const rt4 = (actor: string, target: Player): string => at4(actor, target.id, target.name, "none", 0, "отозвано админом");
 
-export const refreshNameTag = (player: Player): void => {
-  tierOf(player);
-  applyIdentity(player);
+export const rnt = (player: Player): void => {
+  to2(player);
+  ai(player);
 };
 
-const autoGrantGiftById = (playerId: string, playerName: string): number => {
-  const tier = tierById(playerId);
+const aggb = (playerId: string, playerName: string): number => {
+  const tier = tbi(playerId);
   if (tier === "none") return 0;
-  const rolls = DONATIONS.tiers[tier].giftRolls;
+  const rolls = dona.tiers[tier].giftRolls;
   if (rolls <= 0) return 0;
-  const month = monthKey();
-  const row = usage[playerId];
+  const month = mk3();
+  const row = usag[playerId];
   if (row && row.month === month) return 0;
-  usage[playerId] = { month, gifts: (row?.gifts ?? 0) + rolls, noticeAt: Date.now() };
+  usag[playerId] = { month, gifts: (row?.gifts ?? 0) + rolls, noticeAt: Date.now() };
   dirty = true;
-  persist(true);
-  const online = findOnline(playerId);
-  const granted = grantRollsFor(online, playerId, playerName, rolls, `донат ${tier} за ${new Date().toISOString().slice(0, 7)}`);
+  pers(true);
+  const online = fo(playerId);
+  const granted = grf(online, playerId, playerName, rolls, `донат ${tier} за ${new Date().toISOString().slice(0, 7)}`);
   if (online) {
     try {
       online.sendMessage(t(online, "don.gift", { rolls: granted, month: new Date().toISOString().slice(0, 7) }));
@@ -201,61 +200,61 @@ const autoGrantGiftById = (playerId: string, playerName: string): number => {
   return granted;
 };
 
-const grantRollsFor = (online: Player | undefined, playerId: string, playerName: string, rolls: number, reason: string): number => {
-  if (online) return grantRolls(online, rolls, reason);
-  const meta = getMeta(playerId, playerName.length > 0 ? playerName : playerId);
+const grf = (online: Player | undefined, playerId: string, playerName: string, rolls: number, reason: string): number => {
+  if (online) return gr3(online, rolls, reason);
+  const meta = gm2(playerId, playerName.length > 0 ? playerName : playerId);
   if (!meta.cosmetics || typeof meta.cosmetics !== "object") return 0;
   meta.cosmetics.rolls += rolls;
   meta.updatedAt = Date.now();
-  markDirty(playerId);
+  md3(playerId);
   return rolls;
 };
 
-export const autoGrantGift = (player: Player): number => autoGrantGiftById(player.id, player.name);
+export const agg = (player: Player): number => aggb(player.id, player.name);
 
-export const submitRequest = (player: Player, tier: DonorTier, days: number, note: string): string => {
+export const sr3 = (player: Player, tier: dt4, days: number, note: string): string => {
   if (tier === "none") return t(player, "don.tierNone");
-  const open = requests.find((row) => row.playerId === player.id && row.status === "open");
+  const open = requ.find((row) => row.playerId === player.id && row.status === "open");
   if (open) return t(player, "don.requestExists", { id: open.id });
   const id = uniqueId("d");
-  requests.push({ id, playerId: player.id, player: player.name, tier, days, note, at: Date.now(), status: "open", by: "" });
-  if (requests.length > DONATIONS.requestsMax) requests = requests.slice(-DONATIONS.requestsMax);
+  requ.push({ id, playerId: player.id, player: player.name, tier, days, note, at: Date.now(), status: "open", by: "" });
+  if (requ.length > dona.requestsMax) requ = requ.slice(-dona.requestsMax);
   dirty = true;
-  persist(true);
+  pers(true);
   audit("donate", "request", player.name, `${tier} ${days}д: ${note}`);
-  notifyAdmins(`[donate] заявка #${id}: ${player.name} → ${tier} на ${days} дн. (${note})`);
+  na(`[donate] заявка #${id}: ${player.name} → ${tier} на ${days} дн. (${note})`);
   return t(player, "don.requestSubmitted", { id });
 };
 
-export const decideRequest = (actor: string, requestId: string, approve: boolean): string => {
-  const request = requests.find((row) => row.id === requestId);
-  if (!request) return "заявка не найдена";
-  if (request.status !== "open") return "заявка уже обработана";
-  request.status = approve ? "approved" : "rejected";
-  request.by = actor;
+export const dr2 = (actor: string, ri2: string, appr: boolean): string => {
+  const requ2 = requ.find((row) => row.id === ri2);
+  if (!requ2) return "заявка не найдена";
+  if (requ2.status !== "open") return "заявка уже обработана";
+  requ2.status = appr ? "approved" : "rejected";
+  requ2.by = actor;
   dirty = true;
-  persist(true);
-  if (approve) applyTier(actor, request.playerId, request.player, request.tier, request.days, `заявка #${request.id}`);
-  audit("donate", approve ? "approve" : "reject", request.player, `#${request.id} ${request.tier}`);
-  const online = findOnline(request.playerId);
+  pers(true);
+  if (appr) at4(actor, requ2.playerId, requ2.player, requ2.tier, requ2.days, `заявка #${requ2.id}`);
+  audit("donate", appr ? "approve" : "reject", requ2.player, `#${requ2.id} ${requ2.tier}`);
+  const online = fo(requ2.playerId);
   if (online) {
     try {
       online.sendMessage(
-        approve
-          ? t(online, "don.approved", { id: request.id, tier: request.tier })
-          : t(online, "don.rejected", { id: request.id }),
+        appr
+          ? t(online, "don.approved", { id: requ2.id, tier: requ2.tier })
+          : t(online, "don.rejected", { id: requ2.id }),
       );
     } catch (error) {
       log.debug("donate", `decide: ${String(error)}`);
     }
   }
-  return approve ? "одобрено" : "отклонено";
+  return appr ? "одобрено" : "отклонено";
 };
 
-export const openRequests = (): DonationRequest[] => requests.filter((row) => row.status === "open");
+export const or3 = (): dr[] => requ.filter((row) => row.status === "open");
 
-export const requestLines = (): string[] => {
-  const rows = requests.slice(-12).reverse();
+export const rl4 = (): string[] => {
+  const rows = requ.slice(-12).reverse();
   if (rows.length === 0) return ["заявок нет"];
   return rows.map((row) => {
     const time = new Date(row.at).toISOString().slice(5, 16).replace("T", " ");
@@ -263,8 +262,8 @@ export const requestLines = (): string[] => {
   });
 };
 
-export const grantLines = (count: number): string[] => {
-  const rows = grants.slice(-count).reverse();
+export const gl = (count: number): string[] => {
+  const rows = gran.slice(-count).reverse();
   if (rows.length === 0) return ["выдач не было"];
   return rows.map((row) => {
     const time = new Date(row.t).toISOString().slice(5, 16).replace("T", " ");
@@ -272,16 +271,16 @@ export const grantLines = (count: number): string[] => {
   });
 };
 
-export const catalogLines = (player: Player): string[] => {
+export const cl6 = (player: Player): string[] => {
   const lines = [t(player, "don.catalog.1"), t(player, "don.catalog.2"), t(player, "don.catalog.3"), t(player, "don.rules.1"), ""];
-  for (const tier of TIERS) {
+  for (const tier of tier2) {
     if (tier === "none") continue;
-    const info = tierInfo(tier);
+    const info = ti(tier);
     lines.push(
       t(player, "don.tier.line", {
         tier,
         price: info.price,
-        cur: DONATIONS.currency,
+        cur: dona.currency,
         days: info.days,
         rolls: info.rolls,
         queue: t(player, info.queuePriority ? "don.queue.yes" : "don.queue.no"),
@@ -290,65 +289,65 @@ export const catalogLines = (player: Player): string[] => {
       }),
     );
   }
-  const tier = tierOf(player);
+  const tier = to2(player);
   lines.push("");
   lines.push(
     tier === "none"
       ? t(player, "don.you.none")
-      : t(player, "don.you", { tier, days: donorDaysLeft(player), rolls: metaOf(player).cosmetics.rolls }),
+      : t(player, "don.you", { tier, days: ddl(player), rolls: metaOf(player).cosmetics.rolls }),
   );
   return lines;
 };
 
-export const trailSweep = (): void => {
+export const ts2 = (): void => {
   for (const player of world.getAllPlayers()) {
-    tierOf(player);
-    spawnTrailFor(player);
+    to2(player);
+    stf(player);
   }
 };
 
-export const queueReport = (): string[] => {
+export const qr = (): string[] => {
   const tun = getTunables();
   const online = world.getAllPlayers().length;
   return [
     `онлайн: ${online}, мягкий кап: ${tun.queueSoftCap}, отпускание: ${tun.queueReleaseAt}, включено: ${tun.queueEnabled}`,
-    `в ожидании: ${waiting.size}${waiting.size > 0 ? ` (${[...waiting.values()].map((row) => row.name).join(", ")})` : ""}`,
+    `в ожидании: ${wait.size}${wait.size > 0 ? ` (${[...wait.values()].map((row) => row.name).join(", ")})` : ""}`,
   ];
 };
 
-const waitPoint = () => ({ x: QUEUE.waitSpot.x, y: QUEUE.waitSpot.y, z: QUEUE.waitSpot.z });
+const wp = () => ({ x: queu.waitSpot.x, y: queu.waitSpot.y, z: queu.waitSpot.z });
 
-export const queueOnSpawn = (player: Player): boolean => {
+export const qos = (player: Player): boolean => {
   const tun = getTunables();
   if (!tun.queueEnabled) return false;
-  if (isPriorityPlayer(player)) return false;
+  if (ipp(player)) return false;
   const online = world.getAllPlayers().length;
   if (online <= tun.queueSoftCap) return false;
-  waiting.set(player.id, { name: player.name, at: Date.now() });
+  wait.set(player.id, { name: player.name, at: Date.now() });
   try {
     player.addTag("sw:queued");
-    player.teleport(waitPoint(), { dimension: world.getDimension(QUEUE.dimensionId) });
+    player.teleport(wp(), { dimension: world.getDimension(queu.dimensionId) });
     player.sendMessage(t(player, "queue.enter", { online }));
   } catch (error) {
     log.error("donate", `queue: ${String(error)}`);
   }
-  notifyAdmins(`[queue] ${player.name} в ожидании: онлайн ${online}, кап ${tun.queueSoftCap}`);
+  na(`[queue] ${player.name} в ожидании: онлайн ${online}, кап ${tun.queueSoftCap}`);
   return true;
 };
 
-export const queueTick = (): void => {
-  if (waiting.size === 0) return;
+export const qt2 = (): void => {
+  if (wait.size === 0) return;
   const tun = getTunables();
   const online = world.getAllPlayers().length;
   const now = Date.now();
-  for (const [playerId, row] of waiting) {
-    const player = findOnline(playerId);
+  for (const [playerId, row] of wait) {
+    const player = fo(playerId);
     if (!player) {
-      waiting.delete(playerId);
+      wait.delete(playerId);
       continue;
     }
-    if (!tun.queueEnabled || online <= tun.queueReleaseAt || isPriorityPlayer(player)) {
-      waiting.delete(playerId);
+    if (!tun.queueEnabled || online <= tun.queueReleaseAt || ipp(player)) {
+      wait.delete(playerId);
       try {
         player.removeTag("sw:queued");
         player.sendMessage(t(player, "queue.release"));
@@ -358,8 +357,8 @@ export const queueTick = (): void => {
       continue;
     }
     try {
-      if (distance3d(player.location, waitPoint()) > 40) {
-        player.teleport(waitPoint(), { dimension: world.getDimension(QUEUE.dimensionId) });
+      if (d3(player.location, wp()) > 40) {
+        player.teleport(wp(), { dimension: world.getDimension(queu.dimensionId) });
       }
       player.onScreenDisplay.setActionBar(t(player, "queue.bar", { seconds: Math.round((now - row.at) / 1000), online, cap: tun.queueSoftCap }));
     } catch (error) {
@@ -368,18 +367,18 @@ export const queueTick = (): void => {
   }
 };
 
-export const flushDonations = (): void => {
-  persist();
+export const fd = (): void => {
+  pers();
 };
 
-export const unqueue = (playerId: string): void => {
-  waiting.delete(playerId);
+export const unqu = (playerId: string): void => {
+  wait.delete(playerId);
 };
 
-export const releaseAll = (): number => {
-  const count = waiting.size;
-  for (const playerId of [...waiting.keys()]) {
-    const player = findOnline(playerId);
+export const ra2 = (): number => {
+  const count = wait.size;
+  for (const playerId of [...wait.keys()]) {
+    const player = fo(playerId);
     if (player) {
       try {
         player.removeTag("sw:queued");
@@ -387,14 +386,14 @@ export const releaseAll = (): number => {
         continue;
       }
     }
-    waiting.delete(playerId);
+    wait.delete(playerId);
   }
   return count;
 };
 
-export const goalState = (): DonationGoal => ({ ...goal });
+export const gs4 = (): dg => ({ ...goal });
 
-export const goalLines = (player: Player): string[] => {
+export const gl2 = (player: Player): string[] => {
   if (goal.target <= 0) return [t(player, "don.goal.none")];
   if (goal.paidAt > 0) return [t(player, "don.goal.done", { label: goal.label })];
   return [
@@ -402,129 +401,129 @@ export const goalLines = (player: Player): string[] => {
       label: goal.label,
       raised: goal.raised,
       target: goal.target,
-      cur: DONATIONS.currency,
+      cur: dona.currency,
       date: goal.deadline > 0 ? new Date(goal.deadline).toISOString().slice(0, 10) : "—",
-      coins: DONATIONS.goal.rewardCoins,
-      keys: DONATIONS.goal.rewardKeys,
+      coins: dona.goal.rewardCoins,
+      keys: dona.goal.rewardKeys,
     }),
   ];
 };
 
-const goalPayout = (): number => {
+const gp3 = (): number => {
   if (goal.target <= 0 || goal.paidAt > 0 || goal.raised < goal.target) return 0;
   goal.paidAt = Date.now();
   dirty = true;
-  persist(true);
+  pers(true);
   let paid = 0;
-  for (const [playerId, meta] of Object.entries(allMeta())) {
-    const result = mintToId(playerId, meta.name, DONATIONS.goal.rewardCoins, "цель доната");
+  for (const [playerId, meta] of Object.entries(am())) {
+    const result = mti(playerId, meta.name, dona.goal.rewardCoins, "цель доната");
     if (result.ok) paid += 1;
-    const online = findOnline(playerId);
-    if (online && DONATIONS.goal.rewardKeys > 0) {
-      grantKeys(online, DONATIONS.goal.rewardKeys, "цель доната");
-    } else if (DONATIONS.goal.rewardKeys > 0) {
-      meta.caseKeys += DONATIONS.goal.rewardKeys;
+    const online = fo(playerId);
+    if (online && dona.goal.rewardKeys > 0) {
+      gk(online, dona.goal.rewardKeys, "цель доната");
+    } else if (dona.goal.rewardKeys > 0) {
+      meta.caseKeys += dona.goal.rewardKeys;
       meta.updatedAt = Date.now();
-      markDirty(playerId);
+      md3(playerId);
     }
-    addReceipt(playerId, meta.name, `цель «${goal.label}»`, "gift", DONATIONS.goal.rewardCoins, "system");
+    ar5(playerId, meta.name, `цель «${goal.label}»`, "gift", dona.goal.rewardCoins, "system");
   }
-  notifyAdmins(`[donate] цель «${goal.label}» достигнута: ${goal.raised}/${goal.target} ${DONATIONS.currency}`);
+  na(`[donate] цель «${goal.label}» достигнута: ${goal.raised}/${goal.target} ${dona.currency}`);
   try {
-    world.sendMessage(`§6[донат]§r цель «${goal.label}» собрана — награда выдана всем: ${DONATIONS.goal.rewardCoins} ₡ и ${DONATIONS.goal.rewardKeys} ключ(а)`);
+    world.sendMessage(`§6[донат]§r цель «${goal.label}» собрана — награда выдана всем: ${dona.goal.rewardCoins} ₡ и ${dona.goal.rewardKeys} ключ(а)`);
   } catch (error) {
     log.debug("donate", `goal broadcast: ${String(error)}`);
   }
   audit("donate", "goal-payout", goal.label, `собрано ${goal.raised}/${goal.target}, выплат на ${paid}`);
-  notifyAdmins(`[donate] цель «${goal.label}» собрана: ${goal.raised}/${goal.target} ${DONATIONS.currency}, награда выдана всем (${paid})`);
+  na(`[donate] цель «${goal.label}» собрана: ${goal.raised}/${goal.target} ${dona.currency}, награда выдана всем (${paid})`);
   return paid;
 };
 
-export const addRaised = (amount: number, actor: string, note: string): void => {
-  const clean = Math.max(0, Math.floor(amount));
-  if (clean === 0) return;
+export const ar7 = (amount: number, actor: string, note: string): void => {
+  const clea2 = Math.max(0, Math.floor(amount));
+  if (clea2 === 0) return;
   if (goal.paidAt > 0) return;
-  goal.raised += clean;
+  goal.raised += clea2;
   dirty = true;
-  persist(true);
-  audit("donate", "goal-raise", actor, `+${clean} ${note}`);
-  if (goal.target > 0 && goal.raised >= goal.target) goalPayout();
+  pers(true);
+  audit("donate", "goal-raise", actor, `+${clea2} ${note}`);
+  if (goal.target > 0 && goal.raised >= goal.target) gp3();
 };
 
-export const setGoal = (actor: string, label: string, target: number, days: number): string => {
-  const clean = Math.max(0, Math.floor(target));
-  if (clean === 0) {
-    goal = emptyGoal();
+export const sg3 = (actor: string, label: string, target: number, days: number): string => {
+  const clea2 = Math.max(0, Math.floor(target));
+  if (clea2 === 0) {
+    goal = eg();
     dirty = true;
-    persist(true);
+    pers(true);
     audit("donate", "goal-close", actor, "цель снята");
     return "цель сбора снята";
   }
   goal = {
     label: label.slice(0, 60),
-    target: clean,
+    target: clea2,
     raised: 0,
-    deadline: Date.now() + Math.max(1, Math.min(120, days)) * DAY_MS,
+    deadline: Date.now() + Math.max(1, Math.min(120, days)) * dm2,
     paidAt: 0,
   };
   dirty = true;
-  persist(true);
-  audit("donate", "goal-set", actor, `«${goal.label}» ${clean} ${DONATIONS.currency}`);
-  return `цель «${goal.label}»: ${clean} ${DONATIONS.currency} до ${new Date(goal.deadline).toISOString().slice(0, 10)}`;
+  pers(true);
+  audit("donate", "goal-set", actor, `«${goal.label}» ${clea2} ${dona.currency}`);
+  return `цель «${goal.label}»: ${clea2} ${dona.currency} до ${new Date(goal.deadline).toISOString().slice(0, 10)}`;
 };
 
-export const markDispute = (actor: string, target: Player, reason: string): string => {
-  const meta = getMeta(target.id, target.name);
-  meta.donBlockUntil = Date.now() + DONATIONS.disputeBlockDays * DAY_MS;
+export const md2 = (actor: string, target: Player, reason: string): string => {
+  const meta = gm2(target.id, target.name);
+  meta.donBlockUntil = Date.now() + dona.disputeBlockDays * dm2;
   meta.donBlockReason = reason.slice(0, 80) || "без указания причины";
   meta.updatedAt = Date.now();
-  markDirty(target.id);
-  applyTier(actor, target.id, target.name, "none", 0, `спорный платёж: ${reason}`.slice(0, 90));
+  md3(target.id);
+  at4(actor, target.id, target.name, "none", 0, `спорный платёж: ${reason}`.slice(0, 90));
   audit("donate", "dispute", target.name, `${reason} от ${actor}`);
-  notifyAdmins(`[donate] спорный платёж у ${target.name}: тариф снят, блокировка выдач на ${DONATIONS.disputeBlockDays} дн. (${reason})`);
+  na(`[donate] спорный платёж у ${target.name}: тариф снят, блокировка выдач на ${dona.disputeBlockDays} дн. (${reason})`);
   try {
-    target.sendMessage(t(target, "don.dispute.marked", { days: DONATIONS.disputeBlockDays }));
+    target.sendMessage(t(target, "don.dispute.marked", { days: dona.disputeBlockDays }));
   } catch (error) {
     log.debug("donate", `dispute: ${String(error)}`);
   }
-  return t(target, "don.dispute.marked", { days: DONATIONS.disputeBlockDays });
+  return t(target, "don.dispute.marked", { days: dona.disputeBlockDays });
 };
 
-export const clearDispute = (actor: string, target: Player): string => {
-  const meta = getMeta(target.id, target.name);
+export const cd3 = (actor: string, target: Player): string => {
+  const meta = gm2(target.id, target.name);
   meta.donBlockUntil = 0;
   meta.donBlockReason = "";
   meta.updatedAt = Date.now();
-  markDirty(target.id);
+  md3(target.id);
   audit("donate", "dispute-clear", target.name, `от ${actor}`);
   return t(target, "don.dispute.cleared");
 };
 
-export const disputeLines = (): string[] => {
+export const dl2 = (): string[] => {
   const now = Date.now();
-  const rows = Object.entries(allMeta())
+  const rows = Object.entries(am())
     .filter(([, meta]) => meta.donBlockUntil > now)
     .map(([id, meta]) => `${meta.name} (${id.slice(0, 8)}): до ${new Date(meta.donBlockUntil).toISOString().slice(0, 10)} — ${meta.donBlockReason || "—"}`);
   if (rows.length === 0) return ["спорных платежей нет"];
   return rows.slice(0, 12);
 };
 
-export const goalReport = (): string[] => {
-  const lines = [`цель: ${goal.target > 0 ? `«${goal.label}» ${goal.raised}/${goal.target} ${DONATIONS.currency}` : "не назначена"}`];
+export const gr2 = (): string[] => {
+  const lines = [`цель: ${goal.target > 0 ? `«${goal.label}» ${goal.raised}/${goal.target} ${dona.currency}` : "не назначена"}`];
   if (goal.paidAt > 0) lines.push(`выплата: ${new Date(goal.paidAt).toISOString().slice(0, 16).replace("T", " ")}`);
-  lines.push(`чеков: ${receiptsCount()}`);
+  lines.push(`чеков: ${rc2()}`);
   return lines;
 };
 
-export const donorReport = (): string[] => {
+export const dr3 = (): string[] => {
   const lines: string[] = [];
   for (const player of world.getAllPlayers()) {
-    const tier = tierOf(player);
+    const tier = to2(player);
     if (tier === "none") continue;
-    lines.push(`${player.name}: ${tier}, ${donorDaysLeft(player)} дн., ключей ${metaOf(player).caseKeys}`);
+    lines.push(`${player.name}: ${tier}, ${ddl(player)} дн., ключей ${metaOf(player).caseKeys}`);
   }
   if (lines.length === 0) lines.push("донатеров онлайн нет");
-  lines.push(`заявок в ожидании: ${openRequests().length}`);
-  lines.push(`выдач в журнале: ${grants.length}`);
+  lines.push(`заявок в ожидании: ${or3().length}`);
+  lines.push(`выдач в журнале: ${gran.length}`);
   return lines;
 };

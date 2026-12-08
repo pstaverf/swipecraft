@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="${ROOT:-/srv/swipecraft}"
 FIFO="${CONSOLE_FIFO:-/run/swipecraft/console.fifo}"
 TIMEOUT="${TIMEOUT:-90}"
-PIDFILE_PATTERN="$ROOT/server/bedrock_server"
+pp="$ROOT/server/bedrock_server"
 
 console_send() {
   [[ -p "$FIFO" ]] || return 1
@@ -12,7 +12,7 @@ console_send() {
   return 0
 }
 
-alive() { pgrep -f "$PIDFILE_PATTERN" >/dev/null 2>&1; }
+alive() { pgrep -f "$pp" >/dev/null 2>&1; }
 
 if ! alive; then
   exit 0
@@ -24,7 +24,7 @@ if console_send 'save hold'; then
   console_send 'stop' || true
 else
   echo "[stop] консольный канал недоступен, отправляю SIGTERM"
-  pkill -TERM -f "$PIDFILE_PATTERN" || true
+  pkill -TERM -f "$pp" || true
 fi
 
 for _ in $(seq 1 "$TIMEOUT"); do
@@ -33,5 +33,5 @@ for _ in $(seq 1 "$TIMEOUT"); do
 done
 
 echo "[stop] процесс не завершился за ${TIMEOUT}s, SIGKILL"
-pkill -KILL -f "$PIDFILE_PATTERN" || true
+pkill -KILL -f "$pp" || true
 exit 0

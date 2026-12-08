@@ -1,41 +1,41 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { DONATIONS } from "../meta/config";
+import { dona } from "../meta/config";
 import { metaOf as metaOfRef } from "../meta/economy";
-import type { DonorTier } from "../types/domain";
-import { sendPaged, busyNote, labelIndex, numOf, onlinePlayers, report } from "./common";
+import type { dt4 } from "../types/domain";
+import { sendPaged, bn, li, no, op, repo } from "./common";
 import {
-  applyTier,
-  catalogLines,
-  clearDispute,
-  decideRequest,
-  disputeLines,
-  donorDaysLeft,
-  donorReport,
-  donorTiers,
-  goalLines,
-  goalState,
-  grantLines,
-  markDispute,
-  openRequests,
-  queueReport,
-  releaseAll,
-  requestLines,
-  revokeTier,
-  setGoal,
-  submitRequest,
-  tierInfo,
-  tierOf,
+  at4,
+  cl6,
+  cd3,
+  dr2,
+  dl2,
+  ddl,
+  dr3,
+  dt3,
+  gl2,
+  gs4,
+  gl,
+  md2,
+  or3,
+  qr,
+  ra2,
+  rl4,
+  rt4,
+  sg3,
+  sr3,
+  ti,
+  to2,
 } from "../meta/donations";
-import { cosmeticCatalog, cosmeticsOf, grantCosmetic, purchaseHistory, receiptsCount } from "../meta/cosmetics";
-import { referralReport, resetBinding, topReferrers } from "../meta/referrals";
-import { openMetaAdmin } from "./admin-meta";
-import { openMenu } from "./menu";
+import { cc, co3, grantCosmetic, ph, rc2 } from "../meta/cosmetics";
+import { rr, rb2, tr3 } from "../meta/referrals";
+import { oma3 } from "./admin-meta";
+import { om4 } from "./menu";
 
-const isDonorTier = (value: string | undefined): value is DonorTier =>
-  value !== undefined && (donorTiers() as string[]).includes(value);
+const idt = (value: string | undefined): value is dt4 =>
+  value !== undefined && (dt3() as string[]).includes(value);
 
 const text = (value: string): { ok: boolean; key: string; params: Record<string, string> } => ({
   ok: true,
@@ -43,12 +43,12 @@ const text = (value: string): { ok: boolean; key: string; params: Record<string,
   params: { text: value },
 });
 
-const openApply = async (player: Player, tier: DonorTier): Promise<void> => {
-  await safeRunAsync("ui:donate:apply", async () => {
-    const info = tierInfo(tier);
+const oa = async (player: Player, tier: dt4): Promise<void> => {
+  await sra("ui:donate:apply", async () => {
+    const info = ti(tier);
     const form = new ModalFormData()
-      .title(`${t(player, "ui.donate.apply")} · ${info.price} ${DONATIONS.currency}`)
-      .textField(`${t(player, "ui.donate.days")} · ${DONATIONS.minDays}…${DONATIONS.maxDays}`, String(info.days), {
+      .title(`${t(player, "ui.donate.apply")} · ${info.price} ${dona.currency}`)
+      .textField(`${t(player, "ui.donate.days")} · ${dona.minDays}…${dona.maxDays}`, String(info.days), {
         defaultValue: String(info.days),
       })
       .textField(t(player, "ui.note"), "Discord / ID", { defaultValue: "" })
@@ -56,25 +56,25 @@ const openApply = async (player: Player, tier: DonorTier): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const days = Math.min(DONATIONS.maxDays, Math.max(DONATIONS.minDays, numOf(response.formValues[0], info.days)));
-    player.sendMessage(submitRequest(player, tier, days, String(response.formValues[1] ?? "").slice(0, 90)));
+    const days = Math.min(dona.maxDays, Math.max(dona.minDays, no(response.formValues[0], info.days)));
+    player.sendMessage(sr3(player, tier, days, String(response.formValues[1] ?? "").slice(0, 90)));
   });
 };
 
-export const openDonate = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:donate", async () => {
-    const tiers = donorTiers().filter((row) => row !== "none");
-    const actions = [...tiers, "log", "history", "menu"];
-    const myRequests = openRequests().filter((row) => row.playerId === player.id);
+export const od = async (player: Player): Promise<void> => {
+  await sra("ui:donate", async () => {
+    const tiers = dt3().filter((row) => row !== "none");
+    const acti = [...tiers, "log", "history", "menu"];
+    const mr5 = or3().filter((row) => row.playerId === player.id);
     const form = new ActionFormData()
       .title(t(player, "ui.donate"))
-      .body([...catalogLines(player), `${t(player, "ui.donate.my")}: ${myRequests.length}`].join("\n").slice(0, 1800));
+      .body([...cl6(player), `${t(player, "ui.donate.my")}: ${mr5.length}`].join("\n").slice(0, 1800));
     for (const tier of tiers) {
-      const info = tierInfo(tier);
-      form.button(`${tier} · ${info.price} ${DONATIONS.currency} · ${info.days} ${t(player, "ui.days")}`);
+      const info = ti(tier);
+      form.button(`${tier} · ${info.price} ${dona.currency} · ${info.days} ${t(player, "ui.days")}`);
     }
     form.button(t(player, "ui.donate.log"));
     form.button(t(player, "cos.history.button"));
@@ -82,142 +82,141 @@ export const openDonate = async (player: Player): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "log") {
-      const lines = myRequests.map((row) => `#${row.id} · ${row.tier} · ${row.days} ${t(player, "ui.days")} · ${row.status}`);
+      const lines = mr5.map((row) => `#${row.id} · ${row.tier} · ${row.days} ${t(player, "ui.days")} · ${row.status}`);
       if (lines.length === 0) lines.push(t(player, "ui.pick.none"));
-      lines.push(t(player, "don.you", { tier: tierOf(player), days: donorDaysLeft(player), rolls: cosmeticsOf(player).rolls }));
+      lines.push(t(player, "don.you", { tier: to2(player), days: ddl(player), rolls: co3(player).rolls }));
       sendPaged(player, lines);
       return;
     }
     if (action === "history") {
-      player.sendMessage([...purchaseHistory(player), ...goalLines(player)].join("\n").slice(0, 900));
+      player.sendMessage([...ph(player), ...gl2(player)].join("\n").slice(0, 900));
       return;
     }
     if (action === "menu" || action === undefined) {
-      await openMenu(player);
+      await om4(player);
       return;
     }
-    if (isDonorTier(action)) await openApply(player, action);
+    if (idt(action)) await oa(player, action);
   });
 };
 
-const openDonDecision = async (player: Player, requestId: string): Promise<void> => {
-  await safeRunAsync("ui:don:decision", async () => {
-    const actions = ["approve", "decline", "back"];
+const odd = async (player: Player, ri2: string): Promise<void> => {
+  await sra("ui:don:decision", async () => {
+    const acti = ["approve", "decline", "back"];
     const form = new ActionFormData()
-      .title(`#${requestId}`)
-      .body(requestLines().join("\n").slice(0, 1200))
+      .title(`#${ri2}`)
+      .body(rl4().join("\n").slice(0, 1200))
       .button(t(player, "ui.admin.don.approve"))
       .button(t(player, "ui.admin.don.decline"))
       .button(t(player, "ui.admin.don"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "back") {
-      await openDonRequests(player);
+      await odr(player);
       return;
     }
-    player.sendMessage(decideRequest(player.name, requestId, action === "approve"));
+    player.sendMessage(dr2(player.name, ri2, action === "approve"));
   });
 };
 
-export const openDonRequests = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:requests", async () => {
-    const open = openRequests();
-    const actions: string[] = [];
-    const form = new ActionFormData().title(t(player, "ui.admin.don")).body(requestLines().join("\n").slice(0, 1800));
+export const odr = async (player: Player): Promise<void> => {
+  await sra("ui:don:requests", async () => {
+    const open = or3();
+    const acti: string[] = [];
+    const form = new ActionFormData().title(t(player, "ui.admin.don")).body(rl4().join("\n").slice(0, 1800));
     for (const row of open) {
       form.button(`${t(player, "ui.admin.don.approve")}/${t(player, "ui.admin.don.decline")} · #${row.id} ${row.player} · ${row.tier}`);
-      actions.push(row.id);
+      acti.push(row.id);
     }
     form.button(t(player, "ui.admin.don.log"));
-    actions.push("log");
+    acti.push("log");
     form.button(t(player, "ui.admin.don"));
-    actions.push("back");
+    acti.push("back");
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "log") {
-      sendPaged(player, grantLines(20));
+      sendPaged(player, gl(20));
       return;
     }
     if (action === "back" || action === undefined) {
-      await openDonAdmin(player);
+      await oda(player);
       return;
     }
-    await openDonDecision(player, action);
+    await odd(player, action);
   });
 };
 
-const pickRevoked = async (player: Player): Promise<Player | undefined> => {
-  const candidates = onlinePlayers().filter((row) => tierOf(row) !== "none");
-  if (candidates.length === 0) {
+const pr4 = async (player: Player): Promise<Player | undefined> => {
+  const cand2 = op().filter((row) => to2(row) !== "none");
+  if (cand2.length === 0) {
     player.sendMessage(t(player, "ui.pick.none"));
     return undefined;
   }
   const form = new ActionFormData().title(t(player, "ui.admin.don.revoke"));
-  for (const row of candidates) form.button(`${row.name} · ${tierOf(row)}`);
+  for (const row of cand2) form.button(`${row.name} · ${to2(row)}`);
   const response = await form.show(player);
   if (response.canceled || response.selection === undefined) {
-    busyNote(player, response);
+    bn(player, response);
     return undefined;
   }
-  return candidates[response.selection];
+  return cand2[response.selection];
 };
 
-const openDonGrant = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:grant", async () => {
-    const candidates = onlinePlayers();
-    const tiers = donorTiers();
-    if (candidates.length === 0) {
+const odg = async (player: Player): Promise<void> => {
+  await sra("ui:don:grant", async () => {
+    const cand2 = op();
+    const tiers = dt3();
+    if (cand2.length === 0) {
       player.sendMessage(t(player, "ui.err.noPlayer"));
       return;
     }
     const form = new ModalFormData()
       .title(t(player, "ui.admin.don.grant"))
-      .dropdown(t(player, "ui.pick.player"), candidates.map((row) => row.name), { defaultValueIndex: 0 })
+      .dropdown(t(player, "ui.pick.player"), cand2.map((row) => row.name), { defaultValueIndex: 0 })
       .dropdown(t(player, "ui.donate.tier"), tiers, { defaultValueIndex: 1 })
-      .textField(`${t(player, "ui.donate.days")} · ${DONATIONS.minDays}…${DONATIONS.maxDays}`, String(tierInfo("bronze").days), {
-        defaultValue: String(tierInfo("bronze").days),
+      .textField(`${t(player, "ui.donate.days")} · ${dona.minDays}…${dona.maxDays}`, String(ti("bronze").days), {
+        defaultValue: String(ti("bronze").days),
       })
       .textField(t(player, "ui.note"), "manual", { defaultValue: "manual" })
       .submitButton(t(player, "ui.confirm"));
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const values = response.formValues;
-    const target = candidates.find((row) => row.name === String(values[0] ?? ""));
-    const chosen = tiers[labelIndex(tiers as unknown as string[], values[1])];
-    if (!target || chosen === undefined) {
+    const target = cand2.find((row) => row.name === String(values[0] ?? ""));
+    const chos = tiers[li(tiers as unknown as string[], values[1])];
+    if (!target || chos === undefined) {
       player.sendMessage(t(player, "ui.errInput"));
       return;
     }
-    const days = numOf(values[2], tierInfo(chosen).days);
+    const days = no(values[2], ti(chos).days);
     const note = String(values[3] ?? "").slice(0, 90);
-    report(player, text(applyTier(player.name, target.id, target.name, chosen, days, note)));
+    repo(player, text(at4(player.name, target.id, target.name, chos, days, note)));
   });
 };
 
-type DonAdminAction = "requests" | "grant" | "revoke" | "log" | "queue" | "release" | "goal" | "dispute" | "cosmetic" | "referrals" | "resetBind" | "metaAdmin";
-type DonAdminEntry = { readonly key: string; readonly action: DonAdminAction; readonly counter?: () => number };
+type daa = "requests" | "grant" | "revoke" | "log" | "queue" | "release" | "goal" | "dispute" | "cosmetic" | "referrals" | "resetBind" | "metaAdmin";
+type dae2 = { readonly key: string; readonly action: daa; readonly counter?: () => number };
 
-/** Тот же принцип, что и в `openMenu`: порядок кнопок и порядок действий — один список. */
-const DON_ADMIN_ENTRIES: readonly DonAdminEntry[] = [
-  { key: "ui.admin.don", action: "requests", counter: () => openRequests().length },
+const dae: readonly dae2[] = [
+  { key: "ui.admin.don", action: "requests", counter: () => or3().length },
   { key: "ui.admin.don.grant", action: "grant" },
   { key: "ui.admin.don.revoke", action: "revoke" },
   { key: "ui.admin.don.log", action: "log" },
@@ -231,197 +230,196 @@ const DON_ADMIN_ENTRIES: readonly DonAdminEntry[] = [
   { key: "ui.admin.meta", action: "metaAdmin" },
 ];
 
-export const openDonAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:admin", async () => {
+export const oda = async (player: Player): Promise<void> => {
+  await sra("ui:don:admin", async () => {
     const form = new ActionFormData()
       .title(t(player, "ui.admin.don"))
-      .body([...donorReport(), ...queueReport()].join("\n").slice(0, 1800));
-    for (const entry of DON_ADMIN_ENTRIES) {
+      .body([...dr3(), ...qr()].join("\n").slice(0, 1800));
+    for (const entry of dae) {
       const label = t(player, entry.key);
       form.button(entry.counter ? `${label} · ${entry.counter()}` : label);
     }
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (DON_ADMIN_ENTRIES[response.selection]?.action) {
+    switch (dae[response.selection]?.action) {
       case "requests":
-        await openDonRequests(player);
+        await odr(player);
         return;
       case "grant":
-        await openDonGrant(player);
+        await odg(player);
         return;
       case "revoke": {
-        const target = await pickRevoked(player);
-        if (target) report(player, text(revokeTier(player.name, target)));
+        const target = await pr4(player);
+        if (target) repo(player, text(rt4(player.name, target)));
         return;
       }
       case "log":
-        sendPaged(player, grantLines(24));
+        sendPaged(player, gl(24));
         return;
       case "queue":
-        sendPaged(player, [...queueReport(), ...donorReport()]);
+        sendPaged(player, [...qr(), ...dr3()]);
         return;
       case "release":
-        player.sendMessage(t(player, "ui.admin.queue.released", { count: releaseAll() }));
+        player.sendMessage(t(player, "ui.admin.queue.released", { count: ra2() }));
         return;
       case "goal":
-        await openDonGoal(player);
+        await odg2(player);
         return;
       case "dispute":
-        await openDonDispute(player);
+        await odd2(player);
         return;
       case "cosmetic":
-        await openCosmeticGrant(player);
+        await ocg(player);
         return;
       case "referrals":
-        player.sendMessage([...referralReport(), ...topReferrers()].join("\n").slice(0, 1500));
+        player.sendMessage([...rr(), ...tr3()].join("\n").slice(0, 1500));
         return;
       case "resetBind":
-        await openRefReset(player);
+        await orr(player);
         return;
       default:
-        await openMetaAdmin(player);
+        await oma3(player);
         return;
     }
   });
 };
 
-
-const openDonGoal = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:goal", async () => {
-    const actions = ["set", "close", "back"];
-    const state = goalState();
+const odg2 = async (player: Player): Promise<void> => {
+  await sra("ui:don:goal", async () => {
+    const acti = ["set", "close", "back"];
+    const state = gs4();
     const form = new ActionFormData()
       .title(t(player, "cos.goal.button"))
-      .body([...goalLines(player), `поднято: ${state.raised} ${DONATIONS.currency}`, `чеков: ${receiptsCount()}`].join("\n"))
+      .body([...gl2(player), `поднято: ${state.raised} ${dona.currency}`, `чеков: ${rc2()}`].join("\n"))
       .button(t(player, "cos.goal.set"))
       .button(t(player, "cos.goal.close"))
       .button(t(player, "common.back"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "close") {
-      player.sendMessage(setGoal(player.name, "", 0, 0));
+      player.sendMessage(sg3(player.name, "", 0, 0));
       return;
     }
     if (action === "back") {
-      await openDonAdmin(player);
+      await oda(player);
       return;
     }
-    const modal = new ModalFormData()
+    const moda = new ModalFormData()
       .title(t(player, "cos.goal.set"))
       .textField(t(player, "cos.goal.label"), "Хостинг на месяц", { defaultValue: "" })
       .textField(t(player, "cos.goal.target"), "3000", { defaultValue: "3000" })
       .textField(t(player, "cos.goal.days"), "30", { defaultValue: "30" })
       .submitButton(t(player, "ui.confirm"));
-    const filled = await modal.show(player);
-    if (filled.canceled || !filled.formValues) {
-      busyNote(player, filled);
+    const fill2 = await moda.show(player);
+    if (fill2.canceled || !fill2.formValues) {
+      bn(player, fill2);
       return;
     }
-    const values = filled.formValues as unknown[];
+    const values = fill2.formValues as unknown[];
     const label = String(values[0] ?? "").slice(0, 60);
-    const target = numOf(values[1], 0);
-    const days = numOf(values[2], 30);
-    player.sendMessage(setGoal(player.name, label, target, days));
+    const target = no(values[1], 0);
+    const days = no(values[2], 30);
+    player.sendMessage(sg3(player.name, label, target, days));
   });
 };
 
-const openDonDispute = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:dispute", async () => {
-    const candidates = onlinePlayers();
-    if (candidates.length === 0) {
+const odd2 = async (player: Player): Promise<void> => {
+  await sra("ui:don:dispute", async () => {
+    const cand2 = op();
+    if (cand2.length === 0) {
       player.sendMessage(t(player, "ui.pick.none"));
       return;
     }
     const form = new ActionFormData()
       .title(t(player, "cos.dispute.button"))
-      .body(disputeLines().join("\n").slice(0, 1200));
-    for (const row of candidates) form.button(`${row.name} · ${tierOf(row)}`);
+      .body(dl2().join("\n").slice(0, 1200));
+    for (const row of cand2) form.button(`${row.name} · ${to2(row)}`);
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const target = candidates[response.selection];
+    const target = cand2[response.selection];
     if (!target) return;
-    const modal = new ModalFormData()
+    const moda = new ModalFormData()
       .title(`${t(player, "cos.dispute.button")}: ${target.name}`)
       .textField(t(player, "cos.dispute.reason"), "chargeback / ID платежа", { defaultValue: "" })
       .toggle(t(player, "cos.dispute.clear"), { defaultValue: false })
       .submitButton(t(player, "ui.confirm"));
-    const filled = await modal.show(player);
-    if (filled.canceled || !filled.formValues) {
-      busyNote(player, filled);
+    const fill2 = await moda.show(player);
+    if (fill2.canceled || !fill2.formValues) {
+      bn(player, fill2);
       return;
     }
-    const values = filled.formValues as unknown[];
+    const values = fill2.formValues as unknown[];
     const reason = String(values[0] ?? "").slice(0, 80);
     const clear = values[1] === true;
-    player.sendMessage(clear ? clearDispute(player.name, target) : markDispute(player.name, target, reason));
+    player.sendMessage(clear ? cd3(player.name, target) : md2(player.name, target, reason));
   });
 };
 
-const openCosmeticGrant = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:cosmetic", async () => {
-    const candidates = onlinePlayers();
-    if (candidates.length === 0) {
+const ocg = async (player: Player): Promise<void> => {
+  await sra("ui:don:cosmetic", async () => {
+    const cand2 = op();
+    if (cand2.length === 0) {
       player.sendMessage(t(player, "ui.pick.none"));
       return;
     }
     const who = new ActionFormData().title(t(player, "cos.grant.button"));
-    for (const row of candidates) who.button(row.name);
-    const first = await who.show(player);
-    if (first.canceled || first.selection === undefined) {
-      busyNote(player, first);
+    for (const row of cand2) who.button(row.name);
+    const firs = await who.show(player);
+    if (firs.canceled || firs.selection === undefined) {
+      bn(player, firs);
       return;
     }
-    const target = candidates[first.selection];
+    const target = cand2[firs.selection];
     if (!target) return;
-    const catalog = cosmeticCatalog();
+    const cata = cc();
     const what = new ActionFormData().title(`${t(player, "cos.grant.button")}: ${target.name}`);
-    for (const row of catalog) what.button(`${row.label} · ${row.rarity}`);
-    const second = await what.show(player);
-    if (second.canceled || second.selection === undefined) {
-      busyNote(player, second);
+    for (const row of cata) what.button(`${row.label} · ${row.rarity}`);
+    const seco = await what.show(player);
+    if (seco.canceled || seco.selection === undefined) {
+      bn(player, seco);
       return;
     }
-    const def = catalog[second.selection];
+    const def = cata[seco.selection];
     if (!def) return;
-    report(player, grantCosmetic(player.name, target, def.id));
+    repo(player, grantCosmetic(player.name, target, def.id));
   });
 };
 
-const openRefReset = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:don:resetbind", async () => {
-    const bound = onlinePlayers().filter((row) => metaOfRef(row).refBy.length > 0);
-    if (bound.length === 0) {
+const orr = async (player: Player): Promise<void> => {
+  await sra("ui:don:resetbind", async () => {
+    const boun = op().filter((row) => metaOfRef(row).refBy.length > 0);
+    if (boun.length === 0) {
       player.sendMessage(t(player, "ui.pick.none"));
       return;
     }
     const form = new ActionFormData().title(t(player, "ui.admin.don.resetBind"));
-    for (const row of bound) form.button(`${row.name} · ${metaOfRef(row).refBy.slice(0, 8)}`);
+    for (const row of boun) form.button(`${row.name} · ${metaOfRef(row).refBy.slice(0, 8)}`);
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const target = bound[response.selection];
+    const target = boun[response.selection];
     if (!target) return;
-    const modal = new ModalFormData()
+    const moda = new ModalFormData()
       .title(`${t(player, "ui.admin.don.resetBind")}: ${target.name}`)
       .textField(t(player, "ui.admin.don.resetBind.reason"), "manual", { defaultValue: "" })
       .submitButton(t(player, "ui.confirm"));
-    const filled = await modal.show(player);
-    if (filled.canceled || !filled.formValues) {
-      busyNote(player, filled);
+    const fill2 = await moda.show(player);
+    if (fill2.canceled || !fill2.formValues) {
+      bn(player, fill2);
       return;
     }
-    player.sendMessage(resetBinding(player.name, target, String(filled.formValues[0] ?? "").slice(0, 80)));
+    player.sendMessage(rb2(player.name, target, String(fill2.formValues[0] ?? "").slice(0, 80)));
   });
 };

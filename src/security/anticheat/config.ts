@@ -1,9 +1,9 @@
-import { STORE_KEYS } from "../../config";
+import { sk2 } from "../../config";
 import { log } from "../../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../../kernel/store";
-import type { AcConfig, DetectorConfig, DetectorId } from "../../types/domain";
+import { lwj, swj } from "../../kernel/store";
+import type { ac4, dc2, di3 } from "../../types/domain";
 
-export const DEFAULT_AC_CONFIG: AcConfig = {
+export const dac: ac4 = {
   threshold: 60,
   alertCooldownMs: 300_000,
   decayPerMinute: 2,
@@ -36,7 +36,7 @@ export const DEFAULT_AC_CONFIG: AcConfig = {
   },
 };
 
-export const DETECTOR_IDS: DetectorId[] = [
+export const di2: di3[] = [
   "reach",
   "attackRate",
   "speed",
@@ -48,13 +48,7 @@ export const DETECTOR_IDS: DetectorId[] = [
   "stackAnomaly",
 ];
 
-/**
- * Детекторы, порог которых живёт в `limits.*`, а не в полях детектора. `hits`/`windowMs`
- * у них — только описание в summary: менять их через `detectors.<id>.hits` бессмысленно,
- * и `setAcParam` на такой попытке отвечает отказом вместо «обновлён», чтобы админ не
- * прикладывал значение, которое ни на что не влияет.
- */
-export const LIMITS_DRIVEN: Partial<Record<DetectorId, { hits: keyof AcConfig["limits"]; windowMs: keyof AcConfig["limits"] | null }>> = {
+export const ld: Partial<Record<di3, { hits: keyof ac4["limits"]; windowMs: keyof ac4["limits"] | null }>> = {
   nuke: { hits: "breakRatePerWindow", windowMs: "breakWindowMs" },
   placeRate: { hits: "placeRatePerWindow", windowMs: "placeWindowMs" },
   containerSpam: { hits: "containerOpsPerWindow", windowMs: "containerWindowMs" },
@@ -62,7 +56,7 @@ export const LIMITS_DRIVEN: Partial<Record<DetectorId, { hits: keyof AcConfig["l
   stackAnomaly: { hits: "maxStackAmount", windowMs: null },
 };
 
-const DETECTOR_FIELDS: (keyof DetectorConfig)[] = [
+const df: (keyof dc2)[] = [
   "enabled",
   "weight",
   "windowMs",
@@ -71,115 +65,113 @@ const DETECTOR_FIELDS: (keyof DetectorConfig)[] = [
   "mobileToleranceBonus",
 ];
 
-let config: AcConfig = clone(DEFAULT_AC_CONFIG);
+let config: ac4 = clone(dac);
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-const mergeConfig = (base: AcConfig, stored: Partial<AcConfig>): AcConfig => {
-  const merged = clone(base);
-  if (typeof stored.threshold === "number") merged.threshold = stored.threshold;
-  if (typeof stored.alertCooldownMs === "number") merged.alertCooldownMs = stored.alertCooldownMs;
-  if (typeof stored.decayPerMinute === "number") merged.decayPerMinute = stored.decayPerMinute;
-  if (stored.limits) merged.limits = { ...merged.limits, ...stored.limits };
-  if (stored.detectors) {
-    for (const id of DETECTOR_IDS) {
-      const incoming = stored.detectors[id];
-      if (!incoming) continue;
-      // берём только известные поля: ключи от более старых версий (например удалённый
-      // graceMs) не должны возвращаться в память и переписываться на диск вечно
-      const next = { ...merged.detectors[id] } as Record<string, unknown>;
-      for (const field of DETECTOR_FIELDS) {
-        if (incoming[field] === undefined) continue;
-        next[field] = incoming[field];
+const mc3 = (base: ac4, stor: Partial<ac4>): ac4 => {
+  const merg = clone(base);
+  if (typeof stor.threshold === "number") merg.threshold = stor.threshold;
+  if (typeof stor.alertCooldownMs === "number") merg.alertCooldownMs = stor.alertCooldownMs;
+  if (typeof stor.decayPerMinute === "number") merg.decayPerMinute = stor.decayPerMinute;
+  if (stor.limits) merg.limits = { ...merg.limits, ...stor.limits };
+  if (stor.detectors) {
+    for (const id of di2) {
+      const inco = stor.detectors[id];
+      if (!inco) continue;
+                  const next = { ...merg.detectors[id] } as Record<string, unknown>;
+      for (const fiel of df) {
+        if (inco[fiel] === undefined) continue;
+        next[fiel] = inco[fiel];
       }
-      merged.detectors[id] = next as unknown as DetectorConfig;
+      merg.detectors[id] = next as unknown as dc2;
     }
   }
-  return merged;
+  return merg;
 };
 
-export const loadAcConfig = (): AcConfig => {
-  const stored = loadWorldJson<Partial<AcConfig> | undefined>(STORE_KEYS.acConfig, undefined);
-  config = stored ? mergeConfig(DEFAULT_AC_CONFIG, stored) : clone(DEFAULT_AC_CONFIG);
+export const lac = (): ac4 => {
+  const stor = lwj<Partial<ac4> | undefined>(sk2.acConfig, undefined);
+  config = stor ? mc3(dac, stor) : clone(dac);
   log.info("anticheat", `конфиг загружен, порог ${config.threshold}`);
   return config;
 };
 
-export const saveAcConfig = (): void => {
-  saveWorldJson(STORE_KEYS.acConfig, config);
+export const sac = (): void => {
+  swj(sk2.acConfig, config);
 };
 
-export const getAcConfig = (): AcConfig => config;
+export const getAcConfig = (): ac4 => config;
 
-export const detectorConfig = (id: DetectorId): DetectorConfig => config.detectors[id];
+export const dc = (id: di3): dc2 => config.detectors[id];
 
-export const resetAcConfig = (): AcConfig => {
-  config = clone(DEFAULT_AC_CONFIG);
-  saveAcConfig();
+export const rac = (): ac4 => {
+  config = clone(dac);
+  sac();
   return config;
 };
 
-const parseValue = (raw: string): number | boolean | undefined => {
+const pv = (raw: string): number | boolean | undefined => {
   if (raw === "true") return true;
   if (raw === "false") return false;
-  const numeric = Number(raw);
-  if (Number.isFinite(numeric)) return numeric;
+  const nume = Number(raw);
+  if (Number.isFinite(nume)) return nume;
   return undefined;
 };
 
-export const setAcParam = (path: string, rawValue: string): { ok: boolean; message: string } => {
-  const value = parseValue(rawValue);
-  if (value === undefined) return { ok: false, message: `не число и не boolean: ${rawValue}` };
-  const parts = path.split(".");
-  if (parts.length === 1) {
-    if (parts[0] === "threshold" && typeof value === "number") {
+export const sap = (path: string, rv: string): { ok: boolean; message: string } => {
+  const value = pv(rv);
+  if (value === undefined) return { ok: false, message: `не число и не boolean: ${rv}` };
+  const part3 = path.split(".");
+  if (part3.length === 1) {
+    if (part3[0] === "threshold" && typeof value === "number") {
       config.threshold = Math.max(1, Math.round(value));
-      saveAcConfig();
+      sac();
       return { ok: true, message: `threshold=${config.threshold}` };
     }
-    if (parts[0] === "alertCooldownMs" && typeof value === "number") {
+    if (part3[0] === "alertCooldownMs" && typeof value === "number") {
       config.alertCooldownMs = Math.max(1000, Math.round(value));
-      saveAcConfig();
+      sac();
       return { ok: true, message: `alertCooldownMs=${config.alertCooldownMs}` };
     }
-    if (parts[0] === "decayPerMinute" && typeof value === "number") {
+    if (part3[0] === "decayPerMinute" && typeof value === "number") {
       config.decayPerMinute = Math.max(0, value);
-      saveAcConfig();
+      sac();
       return { ok: true, message: `decayPerMinute=${config.decayPerMinute}` };
     }
     return { ok: false, message: `неизвестный параметр ${path}` };
   }
 
-  if (parts[0] === "detectors" && parts.length === 3) {
-    const id = parts[1] as DetectorId;
-    if (!DETECTOR_IDS.includes(id)) return { ok: false, message: `неизвестный детектор ${parts[1]}` };
-    const field = parts[2] as keyof DetectorConfig;
+  if (part3[0] === "detectors" && part3.length === 3) {
+    const id = part3[1] as di3;
+    if (!di2.includes(id)) return { ok: false, message: `неизвестный детектор ${part3[1]}` };
+    const fiel = part3[2] as keyof dc2;
     const target = config.detectors[id] as unknown as Record<string, unknown>;
-    if (!(field in target)) return { ok: false, message: `неизвестное поле ${parts[2]}` };
-    const driven = LIMITS_DRIVEN[id];
-    if (driven && field !== "enabled" && field !== "weight") {
-      const key = field === "windowMs" && driven.windowMs ? driven.windowMs : driven.hits;
-      return { ok: false, message: `${id}.${field} ни на что не влияет: порог берётся из limits.${key}` };
+    if (!(fiel in target)) return { ok: false, message: `неизвестное поле ${part3[2]}` };
+    const driv = ld[id];
+    if (driv && fiel !== "enabled" && fiel !== "weight") {
+      const key = fiel === "windowMs" && driv.windowMs ? driv.windowMs : driv.hits;
+      return { ok: false, message: `${id}.${fiel} ни на что не влияет: порог берётся из limits.${key}` };
     }
-    if (field === "enabled") {
+    if (fiel === "enabled") {
       if (typeof value !== "boolean") return { ok: false, message: "enabled принимает true/false" };
       config.detectors[id].enabled = value;
     } else {
-      if (typeof value !== "number") return { ok: false, message: `${field} принимает число` };
-      (config.detectors[id] as unknown as Record<string, number>)[field] = Math.max(0, value);
+      if (typeof value !== "number") return { ok: false, message: `${fiel} принимает число` };
+      (config.detectors[id] as unknown as Record<string, number>)[fiel] = Math.max(0, value);
     }
-    saveAcConfig();
-    return { ok: true, message: `${id}.${field} обновлён` };
+    sac();
+    return { ok: true, message: `${id}.${fiel} обновлён` };
   }
 
-  if (parts[0] === "limits" && parts.length === 2) {
-    const key = parts[1] as keyof AcConfig["limits"];
-    if (!(key in config.limits)) return { ok: false, message: `неизвестный лимит ${parts[1]}` };
+  if (part3[0] === "limits" && part3.length === 2) {
+    const key = part3[1] as keyof ac4["limits"];
+    if (!(key in config.limits)) return { ok: false, message: `неизвестный лимит ${part3[1]}` };
     if (typeof value !== "number") return { ok: false, message: "лимит принимает число" };
     config.limits[key] = Math.max(0, Math.round(value));
-    saveAcConfig();
+    sac();
     return { ok: true, message: `limits.${key}=${config.limits[key]}` };
   }
 

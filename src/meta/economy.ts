@@ -1,80 +1,76 @@
 import { Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { clamp } from "../kernel/util";
+import { lwj, swj } from "../kernel/store";
+import { clam2 } from "../kernel/util";
 import { audit } from "../security/audit";
-import { effectivePlaySeconds, getProfile } from "./profiles";
-import { flushBalances, getMeta, markDirty, peekMeta } from "./balances";
-import { CURRENCY, DEFAULT_ECO_TUNABLES, META_KEYS, TRANSFERS } from "./config";
+import { eps, gp2 } from "./profiles";
+import { fb, gm2, md3, pm3 } from "./balances";
+import { curr, det, mk2, tran } from "./config";
 import "./messages";
-import type { EcoLedger, EcoTunables, PlayerMeta, TxRecord } from "../types/domain";
+import type { el2, et, pm2, tr7 } from "../types/domain";
 
-export interface MoneyResult {
+export interface mr3 {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
-const DAY_MS = 86_400_000;
-const TX_LIMIT = 400;
-const FRESH_WINDOW_MS = 48 * 60 * 60 * 1000;
+const dm2 = 86_400_000;
+const tl2 = 400;
+const fwm = 48 * 60 * 60 * 1000;
 
-let tunables: EcoTunables = { ...DEFAULT_ECO_TUNABLES };
-let ledger: EcoLedger = { accounts: {}, minted: 0, burned: 0, fees: 0, day: 0, mintToday: 0, txCount: 0 };
-let txLog: TxRecord[] = [];
-let ledgerDirty = false;
-let initialized = false;
+let tunables: et = { ...det };
+let ledger: el2 = { accounts: {}, minted: 0, burned: 0, fees: 0, day: 0, mintToday: 0, txCount: 0 };
+let tl3: tr7[] = [];
+let ld3 = false;
+let init = false;
 
-const today = (): number => Math.floor(Date.now() / DAY_MS);
+const today = (): number => Math.floor(Date.now() / dm2);
 
-export const getTunables = (): EcoTunables => tunables;
+export const getTunables = (): et => tunables;
 
-export const circulation = (): number => Math.max(0, ledger.minted - ledger.burned);
+export const circ = (): number => Math.max(0, ledger.minted - ledger.burned);
 
-/**
- * Кошелёк по id без создания записи и без Player — для сверок «состояние ↔ счётчики» в
- * тестах и админских отчётах, где игрока уже может не быть в мире.
- */
-export const peekWallet = (playerId: string): PlayerMeta | undefined => peekMeta(playerId);
+export const peekWallet = (playerId: string): pm2 | undefined => pm3(playerId);
 
-export const metaOf = (player: Player): PlayerMeta => {
-  const record = getMeta(player.id, player.name);
-  const profile = getProfile(player);
-  if (record.joinedAt !== profile.joinedAt) record.joinedAt = profile.joinedAt;
-  if (record.banned !== profile.banned) record.banned = profile.banned;
-  const seconds = effectivePlaySeconds(player);
+export const metaOf = (player: Player): pm2 => {
+  const record = gm2(player.id, player.name);
+  const prof = gp2(player);
+  if (record.joinedAt !== prof.joinedAt) record.joinedAt = prof.joinedAt;
+  if (record.banned !== prof.banned) record.banned = prof.banned;
+  const seconds = eps(player);
   if (Math.abs(record.playSeconds - seconds) >= 30) record.playSeconds = seconds;
   return record;
 };
 
-const persist = (): void => {
-  flushBalances();
-  if (ledgerDirty) {
-    saveWorldJson(META_KEYS.ledger, ledger);
-    saveWorldJson(META_KEYS.tx, txLog);
-    ledgerDirty = false;
+const pers = (): void => {
+  fb();
+  if (ld3) {
+    swj(mk2.ledger, ledger);
+    swj(mk2.tx, tl3);
+    ld3 = false;
   }
 };
 
-export const priceMultiplier = (): number => {
-  const target = CURRENCY.targetCirculation;
-  const ratio = target <= 0 ? 1 : circulation() / target;
-  if (ratio <= 1) return CURRENCY.multiplierCap;
-  return clamp(CURRENCY.multiplierCap - (ratio - 1) * 0.6, CURRENCY.multiplierFloor, CURRENCY.multiplierCap);
+export const pm = (): number => {
+  const target = curr.targetCirculation;
+  const rati = target <= 0 ? 1 : circ() / target;
+  if (rati <= 1) return curr.multiplierCap;
+  return clam2(curr.multiplierCap - (rati - 1) * 0.6, curr.multiplierFloor, curr.multiplierCap);
 };
 
-export const sellPrice = (typeId: string): number => {
-  const base = CURRENCY.sellPrices[typeId];
+export const sp2 = (typeId: string): number => {
+  const base = curr.sellPrices[typeId];
   if (base === undefined) return 0;
-  return Math.max(1, Math.round(base * priceMultiplier()));
+  return Math.max(1, Math.round(base * pm()));
 };
 
-export const balance = (player: Player): number => metaOf(player).coins;
+export const bala = (player: Player): number => metaOf(player).coins;
 
-export const lockedBalance = (player: Player): number => metaOf(player).lockedCoins;
+export const lb2 = (player: Player): number => metaOf(player).lockedCoins;
 
-const resetDaily = (meta: PlayerMeta): void => {
+const rd4 = (meta: pm2): void => {
   const day = today();
   if (meta.mintDay !== day) {
     meta.mintDay = day;
@@ -92,21 +88,21 @@ const resetDaily = (meta: PlayerMeta): void => {
   }
 };
 
-const recordTx = (from: string, to: string, amount: number, fee: number, kind: string): void => {
-  txLog.push({ t: Date.now(), from, to, amount, fee, kind });
-  if (txLog.length > TX_LIMIT) txLog = txLog.slice(-TX_LIMIT);
+const rt7 = (from: string, to: string, amount: number, fee: number, kind: string): void => {
+  tl3.push({ t: Date.now(), from, to, amount, fee, kind });
+  if (tl3.length > tl2) tl3 = tl3.slice(-tl2);
   ledger.txCount += 1;
-  ledgerDirty = true;
+  ld3 = true;
 };
 
-export const mint = (player: Player, amount: number, reason: string): MoneyResult =>
-  mintToId(player.id, player.name, amount, reason);
+export const mint = (player: Player, amount: number, reason: string): mr3 =>
+  mti(player.id, player.name, amount, reason);
 
-export const mintToId = (playerId: string, playerName: string, amount: number, reason: string): MoneyResult => {
-  const clean = Math.floor(amount);
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
-  const meta = getMeta(playerId, playerName);
-  resetDaily(meta);
+export const mti = (playerId: string, playerName: string, amount: number, reason: string): mr3 => {
+  const clea2 = Math.floor(amount);
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
+  const meta = gm2(playerId, playerName);
+  rd4(meta);
   const day = today();
   if (ledger.day !== day) {
     ledger.day = day;
@@ -114,273 +110,273 @@ export const mintToId = (playerId: string, playerName: string, amount: number, r
   }
   const left = tunables.mintCapPerDay - meta.mintToday;
   if (left <= 0) return { ok: false, key: "eco.mint.capped" };
-  const granted = Math.min(clean, left);
-  if (meta.coins + granted > CURRENCY.maxBalance) {
-    markDirty(playerId);
-    persist();
-    return { ok: false, key: "eco.balance.max", params: { max: CURRENCY.maxBalance } };
+  const granted = Math.min(clea2, left);
+  if (meta.coins + granted > curr.maxBalance) {
+    md3(playerId);
+    pers();
+    return { ok: false, key: "eco.balance.max", params: { max: curr.maxBalance } };
   }
   meta.coins += granted;
   meta.mintToday += granted;
   meta.updatedAt = Date.now();
   ledger.minted += granted;
   ledger.mintToday += granted;
-  ledgerDirty = true;
-  markDirty(playerId);
-  persist();
+  ld3 = true;
+  md3(playerId);
+  pers();
   audit("economy", "mint", meta.name, `${granted} ${reason}`);
-  if (granted < clean) return { ok: true, key: "eco.mint.partial", params: { granted, asked: clean, cap: tunables.mintCapPerDay } };
+  if (granted < clea2) return { ok: true, key: "eco.mint.partial", params: { granted, asked: clea2, cap: tunables.mintCapPerDay } };
   return { ok: true, key: "eco.mint.ok", params: { amount: granted } };
 };
 
-export const burn = (player: Player, amount: number, reason: string): MoneyResult => {
-  const clean = Math.floor(amount);
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
+export const burn = (player: Player, amount: number, reason: string): mr3 => {
+  const clea2 = Math.floor(amount);
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
   const meta = metaOf(player);
-  if (meta.coins < clean) return { ok: false, key: "eco.balance.low", params: { need: clean, have: meta.coins } };
-  meta.coins -= clean;
+  if (meta.coins < clea2) return { ok: false, key: "eco.balance.low", params: { need: clea2, have: meta.coins } };
+  meta.coins -= clea2;
   meta.updatedAt = Date.now();
-  ledger.burned += clean;
-  ledgerDirty = true;
-  markDirty(player.id);
-  persist();
-  audit("economy", "burn", player.name, `${clean} ${reason}`);
-  return { ok: true, key: "eco.burn.ok", params: { amount: clean } };
+  ledger.burned += clea2;
+  ld3 = true;
+  md3(player.id);
+  pers();
+  audit("economy", "burn", player.name, `${clea2} ${reason}`);
+  return { ok: true, key: "eco.burn.ok", params: { amount: clea2 } };
 };
 
-export const spend = (player: Player, amount: number, reason: string): MoneyResult => burn(player, amount, reason);
+export const spen = (player: Player, amount: number, reason: string): mr3 => burn(player, amount, reason);
 
-export const refundBurn = (player: Player, amount: number, reason: string): MoneyResult => {
-  const clean = Math.floor(amount);
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
+export const rb3 = (player: Player, amount: number, reason: string): mr3 => {
+  const clea2 = Math.floor(amount);
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
   const meta = metaOf(player);
-  const target = Math.min(CURRENCY.maxBalance, meta.coins + clean);
-  const credited = target - meta.coins;
-  if (credited <= 0) return { ok: false, key: "eco.balance.max", params: { max: CURRENCY.maxBalance } };
+  const target = Math.min(curr.maxBalance, meta.coins + clea2);
+  const cred = target - meta.coins;
+  if (cred <= 0) return { ok: false, key: "eco.balance.max", params: { max: curr.maxBalance } };
   meta.coins = target;
   meta.updatedAt = Date.now();
-  ledger.burned = Math.max(0, ledger.burned - credited);
-  ledgerDirty = true;
-  markDirty(player.id);
-  persist();
-  audit("economy", "refund", meta.name, `${credited} ${reason}`);
-  return { ok: true, key: "eco.refund.ok", params: { amount: credited } };
+  ledger.burned = Math.max(0, ledger.burned - cred);
+  ld3 = true;
+  md3(player.id);
+  pers();
+  audit("economy", "refund", meta.name, `${cred} ${reason}`);
+  return { ok: true, key: "eco.refund.ok", params: { amount: cred } };
 };
 
-export const accountBalance = (accountId: string): number => ledger.accounts[accountId]?.coins ?? 0;
+export const ab = (ai2: string): number => ledger.accounts[ai2]?.coins ?? 0;
 
-export const accountLabel = (accountId: string): string => ledger.accounts[accountId]?.name ?? accountId;
+export const al2 = (ai2: string): string => ledger.accounts[ai2]?.name ?? ai2;
 
-const ensureAccount = (accountId: string, name: string): void => {
-  const existing = ledger.accounts[accountId];
-  if (existing) {
-    if (name.length > 0 && existing.name !== name) existing.name = name;
+const ea = (ai2: string, name: string): void => {
+  const exis = ledger.accounts[ai2];
+  if (exis) {
+    if (name.length > 0 && exis.name !== name) exis.name = name;
     return;
   }
-  ledger.accounts[accountId] = { name: name.length > 0 ? name : accountId, coins: 0 };
-  ledgerDirty = true;
+  ledger.accounts[ai2] = { name: name.length > 0 ? name : ai2, coins: 0 };
+  ld3 = true;
 };
 
-export const depositToAccount = (player: Player, accountId: string, accountName: string, amount: number): MoneyResult => {
-  const clean = Math.floor(amount);
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
+export const dta = (player: Player, ai2: string, an: string, amount: number): mr3 => {
+  const clea2 = Math.floor(amount);
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
   const meta = metaOf(player);
-  if (meta.coins < clean) return { ok: false, key: "eco.balance.low", params: { need: clean, have: meta.coins } };
-  ensureAccount(accountId, accountName);
-  meta.coins -= clean;
+  if (meta.coins < clea2) return { ok: false, key: "eco.balance.low", params: { need: clea2, have: meta.coins } };
+  ea(ai2, an);
+  meta.coins -= clea2;
   meta.updatedAt = Date.now();
-  ledger.accounts[accountId].coins += clean;
-  ledgerDirty = true;
-  markDirty(player.id);
-  persist();
-  recordTx(player.name, `счёт:${accountLabel(accountId)}`, clean, 0, "deposit");
-  audit("economy", "deposit", accountLabel(accountId), `${clean} от ${player.name}`);
-  return { ok: true, key: "eco.deposit.ok", params: { amount: clean, account: accountLabel(accountId) } };
+  ledger.accounts[ai2].coins += clea2;
+  ld3 = true;
+  md3(player.id);
+  pers();
+  rt7(player.name, `счёт:${al2(ai2)}`, clea2, 0, "deposit");
+  audit("economy", "deposit", al2(ai2), `${clea2} от ${player.name}`);
+  return { ok: true, key: "eco.deposit.ok", params: { amount: clea2, account: al2(ai2) } };
 };
 
-export const withdrawFromAccount = (player: Player, accountId: string, amount: number): MoneyResult => {
-  const clean = Math.floor(amount);
-  const account = ledger.accounts[accountId];
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
-  if (!account || account.coins < clean) return { ok: false, key: "eco.account.low", params: { have: account?.coins ?? 0 } };
+export const wfa = (player: Player, ai2: string, amount: number): mr3 => {
+  const clea2 = Math.floor(amount);
+  const account = ledger.accounts[ai2];
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
+  if (!account || account.coins < clea2) return { ok: false, key: "eco.account.low", params: { have: account?.coins ?? 0 } };
   const meta = metaOf(player);
-  if (meta.coins + clean > CURRENCY.maxBalance) return { ok: false, key: "eco.balance.max", params: { max: CURRENCY.maxBalance } };
-  account.coins -= clean;
-  meta.coins += clean;
+  if (meta.coins + clea2 > curr.maxBalance) return { ok: false, key: "eco.balance.max", params: { max: curr.maxBalance } };
+  account.coins -= clea2;
+  meta.coins += clea2;
   meta.updatedAt = Date.now();
-  ledgerDirty = true;
-  markDirty(player.id);
-  persist();
-  recordTx(`счёт:${account.name}`, player.name, clean, 0, "withdraw");
-  audit("economy", "withdraw", account.name, `${clean} игроку ${player.name}`);
-  return { ok: true, key: "eco.withdraw.ok", params: { amount: clean, account: account.name } };
+  ld3 = true;
+  md3(player.id);
+  pers();
+  rt7(`счёт:${account.name}`, player.name, clea2, 0, "withdraw");
+  audit("economy", "withdraw", account.name, `${clea2} игроку ${player.name}`);
+  return { ok: true, key: "eco.withdraw.ok", params: { amount: clea2, account: account.name } };
 };
 
-export const burnAccount = (accountId: string, amount: number, reason: string): boolean => {
-  const account = ledger.accounts[accountId];
-  const clean = Math.floor(amount);
-  if (!account || !Number.isFinite(clean) || clean <= 0 || account.coins < clean) return false;
-  account.coins -= clean;
-  ledger.burned += clean;
-  ledger.fees += clean;
-  ledgerDirty = true;
-  persist();
-  audit("economy", "burn-account", account.name, `${clean} ${reason}`);
+export const ba = (ai2: string, amount: number, reason: string): boolean => {
+  const account = ledger.accounts[ai2];
+  const clea2 = Math.floor(amount);
+  if (!account || !Number.isFinite(clea2) || clea2 <= 0 || account.coins < clea2) return false;
+  account.coins -= clea2;
+  ledger.burned += clea2;
+  ledger.fees += clea2;
+  ld3 = true;
+  pers();
+  audit("economy", "burn-account", account.name, `${clea2} ${reason}`);
   return true;
 };
 
-export const transferBetweenAccounts = (fromId: string, toId: string, amount: number, fee: number): boolean => {
-  const from = ledger.accounts[fromId];
-  const clean = Math.floor(amount);
+export const tba = (fi: string, toId: string, amount: number, fee: number): boolean => {
+  const from = ledger.accounts[fi];
+  const clea2 = Math.floor(amount);
   const burn = Math.max(0, Math.floor(fee));
-  if (!from || !Number.isFinite(clean) || clean <= 0 || from.coins < clean + burn) return false;
-  ensureAccount(toId, "");
-  from.coins -= clean + burn;
-  ledger.accounts[toId].coins += clean;
+  if (!from || !Number.isFinite(clea2) || clea2 <= 0 || from.coins < clea2 + burn) return false;
+  ea(toId, "");
+  from.coins -= clea2 + burn;
+  ledger.accounts[toId].coins += clea2;
   if (burn > 0) {
     ledger.burned += burn;
     ledger.fees += burn;
   }
-  ledgerDirty = true;
-  persist();
-  audit("economy", "account-move", `${from.name}->${ledger.accounts[toId].name}`, `${clean} (сбор ${burn})`);
+  ld3 = true;
+  pers();
+  audit("economy", "account-move", `${from.name}->${ledger.accounts[toId].name}`, `${clea2} (сбор ${burn})`);
   return true;
 };
 
-export const accountsReport = (): string[] =>
+export const ar = (): string[] =>
   Object.entries(ledger.accounts)
     .filter(([, account]) => account.coins > 0)
-    .sort((left, right) => right[1].coins - left[1].coins)
+    .sort((left, righ) => righ[1].coins - left[1].coins)
     .slice(0, 12)
     .map(([id, account]) => `${account.name} (${id}): ${account.coins}`);
 
-export const payToId = (from: Player, toId: string, toName: string, amount: number, fee: number, kind: string): MoneyResult => {
-  const clean = Math.floor(amount);
-  const burnFee = Math.max(0, Math.floor(fee));
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
+export const pti = (from: Player, toId: string, tn: string, amount: number, fee: number, kind: string): mr3 => {
+  const clea2 = Math.floor(amount);
+  const bf2 = Math.max(0, Math.floor(fee));
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
   if (from.id === toId) return { ok: false, key: "eco.transfer.self" };
-  const fromMeta = metaOf(from);
-  resetDaily(fromMeta);
-  const toMeta = getMeta(toId, toName);
-  resetDaily(toMeta);
-  if (toMeta.banned) return { ok: false, key: "eco.transfer.banned" };
-  if (fromMeta.coins < clean + burnFee) return { ok: false, key: "eco.balance.low", params: { need: clean + burnFee, have: fromMeta.coins } };
-  if (toMeta.receiveToday + clean > tunables.maxReceivePerDay) {
-    return { ok: false, key: "eco.receive.capped", params: { left: Math.max(0, tunables.maxReceivePerDay - toMeta.receiveToday) } };
+  const fm3 = metaOf(from);
+  rd4(fm3);
+  const tm = gm2(toId, tn);
+  rd4(tm);
+  if (tm.banned) return { ok: false, key: "eco.transfer.banned" };
+  if (fm3.coins < clea2 + bf2) return { ok: false, key: "eco.balance.low", params: { need: clea2 + bf2, have: fm3.coins } };
+  if (tm.receiveToday + clea2 > tunables.maxReceivePerDay) {
+    return { ok: false, key: "eco.receive.capped", params: { left: Math.max(0, tunables.maxReceivePerDay - tm.receiveToday) } };
   }
-  const pairUsed = Math.max(fromMeta.pair[toId] ?? 0, toMeta.pair[from.id] ?? 0);
-  if (pairUsed + clean > tunables.maxPerPairPerDay) {
-    return { ok: false, key: "eco.pair.capped", params: { left: Math.max(0, tunables.maxPerPairPerDay - pairUsed) } };
+  const pu = Math.max(fm3.pair[toId] ?? 0, tm.pair[from.id] ?? 0);
+  if (pu + clea2 > tunables.maxPerPairPerDay) {
+    return { ok: false, key: "eco.pair.capped", params: { left: Math.max(0, tunables.maxPerPairPerDay - pu) } };
   }
-  if (toMeta.coins + clean > CURRENCY.maxBalance) return { ok: false, key: "eco.balance.max", params: { max: CURRENCY.maxBalance } };
-  const fresh = Date.now() - toMeta.joinedAt < FRESH_WINDOW_MS || toMeta.playSeconds < tunables.minPlaySecondsForTransfers;
-  fromMeta.coins -= clean + burnFee;
-  fromMeta.pair[toId] = (fromMeta.pair[toId] ?? 0) + clean;
-  toMeta.pair[from.id] = (toMeta.pair[from.id] ?? 0) + clean;
-  toMeta.receiveToday += clean;
-  if (fresh) {
-    toMeta.lockedCoins += clean;
-    toMeta.lockedUntil = Date.now() + TRANSFERS.holdHours * 3_600_000;
+  if (tm.coins + clea2 > curr.maxBalance) return { ok: false, key: "eco.balance.max", params: { max: curr.maxBalance } };
+  const fres = Date.now() - tm.joinedAt < fwm || tm.playSeconds < tunables.minPlaySecondsForTransfers;
+  fm3.coins -= clea2 + bf2;
+  fm3.pair[toId] = (fm3.pair[toId] ?? 0) + clea2;
+  tm.pair[from.id] = (tm.pair[from.id] ?? 0) + clea2;
+  tm.receiveToday += clea2;
+  if (fres) {
+    tm.lockedCoins += clea2;
+    tm.lockedUntil = Date.now() + tran.holdHours * 3_600_000;
   } else {
-    toMeta.coins += clean;
+    tm.coins += clea2;
   }
-  fromMeta.updatedAt = Date.now();
-  toMeta.updatedAt = Date.now();
-  if (burnFee > 0) {
-    ledger.burned += burnFee;
-    ledger.fees += burnFee;
+  fm3.updatedAt = Date.now();
+  tm.updatedAt = Date.now();
+  if (bf2 > 0) {
+    ledger.burned += bf2;
+    ledger.fees += bf2;
   }
-  ledgerDirty = true;
-  markDirty(from.id);
-  markDirty(toId);
-  persist();
-  recordTx(from.name, toMeta.name, clean, burnFee, kind);
-  audit("economy", kind, `${from.name}->${toMeta.name}`, `${clean}${burnFee > 0 ? ` + сбор ${burnFee}` : ""}${fresh ? ` (hold ${TRANSFERS.holdHours}ч)` : ""}`);
+  ld3 = true;
+  md3(from.id);
+  md3(toId);
+  pers();
+  rt7(from.name, tm.name, clea2, bf2, kind);
+  audit("economy", kind, `${from.name}->${tm.name}`, `${clea2}${bf2 > 0 ? ` + сбор ${bf2}` : ""}${fres ? ` (hold ${tran.holdHours}ч)` : ""}`);
   return {
     ok: true,
-    key: fresh ? "eco.transfer.held" : "eco.transfer.ok",
-    params: { amount: clean, fee: burnFee, to: toMeta.name, hours: TRANSFERS.holdHours },
+    key: fres ? "eco.transfer.held" : "eco.transfer.ok",
+    params: { amount: clea2, fee: bf2, to: tm.name, hours: tran.holdHours },
   };
 };
 
-export const canTransfer = (from: Player, to: Player, amount: number): MoneyResult => {
-  const clean = Math.floor(amount);
-  if (!Number.isFinite(clean) || clean <= 0) return { ok: false, key: "eco.amount.invalid" };
+export const ct = (from: Player, to: Player, amount: number): mr3 => {
+  const clea2 = Math.floor(amount);
+  if (!Number.isFinite(clea2) || clea2 <= 0) return { ok: false, key: "eco.amount.invalid" };
   if (from.id === to.id) return { ok: false, key: "eco.transfer.self" };
-  if (clean < TRANSFERS.minAmount) return { ok: false, key: "eco.transfer.min", params: { min: TRANSFERS.minAmount } };
-  if (clean > tunables.maxTransferPerTx) return { ok: false, key: "eco.transfer.max", params: { max: tunables.maxTransferPerTx } };
-  const fromMeta = metaOf(from);
+  if (clea2 < tran.minAmount) return { ok: false, key: "eco.transfer.min", params: { min: tran.minAmount } };
+  if (clea2 > tunables.maxTransferPerTx) return { ok: false, key: "eco.transfer.max", params: { max: tunables.maxTransferPerTx } };
+  const fm3 = metaOf(from);
   const now = Date.now();
-  if (now - fromMeta.lastTransferAt < TRANSFERS.cooldownMs) {
-    return { ok: false, key: "eco.transfer.cooldown", params: { seconds: Math.ceil((TRANSFERS.cooldownMs - (now - fromMeta.lastTransferAt)) / 1000) } };
+  if (now - fm3.lastTransferAt < tran.cooldownMs) {
+    return { ok: false, key: "eco.transfer.cooldown", params: { seconds: Math.ceil((tran.cooldownMs - (now - fm3.lastTransferAt)) / 1000) } };
   }
-  const profileFrom = getProfile(from);
-  const profileTo = getProfile(to);
-  if (profileFrom.banned || profileTo.banned) return { ok: false, key: "eco.transfer.banned" };
-  if (now - profileFrom.joinedAt < tunables.minAccountAgeHours * 3_600_000) {
+  const pf = gp2(from);
+  const pt3 = gp2(to);
+  if (pf.banned || pt3.banned) return { ok: false, key: "eco.transfer.banned" };
+  if (now - pf.joinedAt < tunables.minAccountAgeHours * 3_600_000) {
     return { ok: false, key: "eco.transfer.age", params: { hours: tunables.minAccountAgeHours } };
   }
-  if (effectivePlaySeconds(from) < tunables.minPlaySecondsForTransfers) {
+  if (eps(from) < tunables.minPlaySecondsForTransfers) {
     return { ok: false, key: "eco.transfer.playtime", params: { minutes: Math.round(tunables.minPlaySecondsForTransfers / 60) } };
   }
-  return { ok: true, key: "eco.transfer.ready", params: { amount: clean } };
+  return { ok: true, key: "eco.transfer.ready", params: { amount: clea2 } };
 };
 
-export const transfer = (from: Player, to: Player, amount: number): MoneyResult => {
-  const check = canTransfer(from, to, amount);
-  if (!check.ok) return check;
-  const clean = Math.floor(amount);
-  const fee = Math.max(1, Math.round((clean * tunables.transferFeePercent) / 100));
-  const result = payToId(from, to.id, to.name, clean, fee, "transfer");
+export const tran3 = (from: Player, to: Player, amount: number): mr3 => {
+  const chec = ct(from, to, amount);
+  if (!chec.ok) return chec;
+  const clea2 = Math.floor(amount);
+  const fee = Math.max(1, Math.round((clea2 * tunables.transferFeePercent) / 100));
+  const result = pti(from, to.id, to.name, clea2, fee, "transfer");
   if (result.ok) {
     const meta = metaOf(from);
     meta.lastTransferAt = Date.now();
-    markDirty(from.id);
-    persist();
+    md3(from.id);
+    pers();
   }
   return result;
 };
 
-export const releaseLocked = (player: Player): number => {
+export const rl = (player: Player): number => {
   const meta = metaOf(player);
   if (meta.lockedCoins <= 0) return 0;
   if (meta.lockedUntil > Date.now()) return 0;
-  const released = meta.lockedCoins;
-  meta.coins = Math.min(CURRENCY.maxBalance, meta.coins + released);
+  const rele = meta.lockedCoins;
+  meta.coins = Math.min(curr.maxBalance, meta.coins + rele);
   meta.lockedCoins = 0;
   meta.lockedUntil = 0;
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  persist();
-  audit("economy", "unlock", player.name, String(released));
-  return released;
+  md3(player.id);
+  pers();
+  audit("economy", "unlock", player.name, String(rele));
+  return rele;
 };
 
-export const grantKeys = (player: Player, count: number, reason: string): void => {
+export const gk = (player: Player, count: number, reason: string): void => {
   const meta = metaOf(player);
   meta.caseKeys += Math.max(0, Math.floor(count));
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  persist();
+  md3(player.id);
+  pers();
   audit("economy", "keys", player.name, `+${Math.floor(count)} ${reason}`);
 };
 
-export const payKeys = (player: Player, count: number): boolean => {
+export const pk = (player: Player, count: number): boolean => {
   const meta = metaOf(player);
   if (meta.caseKeys < count) return false;
   meta.caseKeys -= count;
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  persist();
+  md3(player.id);
+  pers();
   return true;
 };
 
-export const heldItem = (player: Player): { slot: number; containerIndex: number } | undefined => {
+export const hi = (player: Player): { slot: number; containerIndex: number } | undefined => {
   try {
-    const inventory = player.getComponent("minecraft:inventory");
-    const container = inventory?.container;
+    const inve = player.getComponent("minecraft:inventory");
+    const container = inve?.container;
     if (!container) return undefined;
-    const slot = clamp(Math.floor(container.size > 0 ? player.selectedSlotIndex : 0), 0, container.size - 1);
+    const slot = clam2(Math.floor(container.size > 0 ? player.selectedSlotIndex : 0), 0, container.size - 1);
     return { slot, containerIndex: slot };
   } catch (error) {
     log.error("eco", `слот инвентаря: ${String(error)}`);
@@ -388,8 +384,8 @@ export const heldItem = (player: Player): { slot: number; containerIndex: number
   }
 };
 
-export const sellHeld = (player: Player, amount: number): MoneyResult => {
-  const held = heldItem(player);
+export const sh2 = (player: Player, amount: number): mr3 => {
+  const held = hi(player);
   if (!held) return { ok: false, key: "eco.sell.empty" };
   let stack;
   try {
@@ -401,45 +397,45 @@ export const sellHeld = (player: Player, amount: number): MoneyResult => {
   }
   if (!stack) return { ok: false, key: "eco.sell.empty" };
   const typeId = stack.typeId;
-  const price = sellPrice(typeId);
+  const price = sp2(typeId);
   if (price <= 0) return { ok: false, key: "eco.sell.unknown", params: { item: typeId.replace("minecraft:", "") } };
   const meta = metaOf(player);
-  resetDaily(meta);
-  const soldToday = meta.sold[typeId] ?? 0;
-  const volumeCap = 640;
-  if (soldToday >= volumeCap) return { ok: false, key: "eco.sell.volume" };
-  const clean = clamp(Math.floor(amount), 1, Math.min(stack.amount, volumeCap - soldToday));
-  const total = price * clean;
-  const before = meta.coins;
-  const result = mint(player, total, `продажа ${typeId.replace("minecraft:", "")} x${clean}`);
+  rd4(meta);
+  const st9 = meta.sold[typeId] ?? 0;
+  const vc = 640;
+  if (st9 >= vc) return { ok: false, key: "eco.sell.volume" };
+  const clea2 = clam2(Math.floor(amount), 1, Math.min(stack.amount, vc - st9));
+  const total = price * clea2;
+  const befo = meta.coins;
+  const result = mint(player, total, `продажа ${typeId.replace("minecraft:", "")} x${clea2}`);
   if (!result.ok) return result;
-  const credited = meta.coins - before;
-  const items = credited <= 0 ? 0 : Math.max(1, Math.min(clean, Math.floor(credited / price)));
-  meta.sold[typeId] = soldToday + items;
+  const cred = meta.coins - befo;
+  const items = cred <= 0 ? 0 : Math.max(1, Math.min(clea2, Math.floor(cred / price)));
+  meta.sold[typeId] = st9 + items;
   try {
     const container = player.getComponent("minecraft:inventory")?.container;
     if (!container) throw new Error("нет контейнера");
-    const current = container.getItem(held.slot);
-    if (!current) throw new Error("слот пуст");
-    if (current.amount > items) {
-      const rest = current.clone();
-      rest.amount = current.amount - items;
+    const curr2 = container.getItem(held.slot);
+    if (!curr2) throw new Error("слот пуст");
+    if (curr2.amount > items) {
+      const rest = curr2.clone();
+      rest.amount = curr2.amount - items;
       container.setItem(held.slot, rest);
     } else {
       container.setItem(held.slot, undefined);
     }
   } catch (error) {
     log.error("eco", `списание при продаже: ${String(error)}`);
-    burn(player, credited, "откат продажи");
+    burn(player, cred, "откат продажи");
     return { ok: false, key: "eco.sell.failed" };
   }
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  persist();
-  return { ok: true, key: "eco.sell.ok", params: { amount: items, item: typeId.replace("minecraft:", ""), total: price * items, left: Math.max(0, volumeCap - items - soldToday) } };
+  md3(player.id);
+  pers();
+  return { ok: true, key: "eco.sell.ok", params: { amount: items, item: typeId.replace("minecraft:", ""), total: price * items, left: Math.max(0, vc - items - st9) } };
 };
 
-const BOOLEAN_PARAMS = [
+const bp2 = [
   "queueEnabled",
   "donorTrailsEnabled",
   "quarryEnabled",
@@ -450,10 +446,10 @@ const BOOLEAN_PARAMS = [
   "hudSidebarEnabled",
 ] as const;
 
-type BooleanTunable = (typeof BOOLEAN_PARAMS)[number];
-type NumericTunable = Exclude<keyof EcoTunables, BooleanTunable>;
+type bt = (typeof bp2)[number];
+type nt2 = Exclude<keyof et, bt>;
 
-const NUMERIC_PARAMS: NumericTunable[] = [
+const np: nt2[] = [
   "transferFeePercent",
   "marketCommissionPercent",
   "mintCapPerDay",
@@ -469,61 +465,59 @@ const NUMERIC_PARAMS: NumericTunable[] = [
   "queueReleaseAt",
 ];
 
-const normalizeTunables = (stored: Partial<EcoTunables> | undefined): EcoTunables => {
-  const merged: EcoTunables = { ...DEFAULT_ECO_TUNABLES };
-  if (!stored) return merged;
-  for (const key of NUMERIC_PARAMS) {
-    const value = stored[key];
-    if (typeof value === "number" && Number.isFinite(value) && value >= 0) merged[key] = value;
+const nt = (stor: Partial<et> | undefined): et => {
+  const merg: et = { ...det };
+  if (!stor) return merg;
+  for (const key of np) {
+    const value = stor[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) merg[key] = value;
   }
-  for (const key of BOOLEAN_PARAMS) {
-    // «ключа нет в сохранённом конфиге» != «выключить»: иначе первый же сейв после
-    // обновления конфига молча гасит новый мод у тех, кто конфиг не трогал
-    if (typeof stored[key] === "boolean") merged[key] = stored[key] as boolean;
+  for (const key of bp2) {
+            if (typeof stor[key] === "boolean") merg[key] = stor[key] as boolean;
   }
-  return merged;
+  return merg;
 };
 
-export const saveTunables = (): void => {
-  saveWorldJson(META_KEYS.tunables, tunables);
+export const st2 = (): void => {
+  swj(mk2.tunables, tunables);
 };
 
-export const changeEcoParam = (path: string, value: string): { ok: boolean; message: string } => {
-  if ((BOOLEAN_PARAMS as readonly string[]).includes(path)) {
-    const key = path as BooleanTunable;
+export const cep = (path: string, value: string): { ok: boolean; message: string } => {
+  if ((bp2 as readonly string[]).includes(path)) {
+    const key = path as bt;
     tunables[key] = value === "true" || value === "1";
-    saveTunables();
+    st2();
     audit("admin", "eco-config", key, String(tunables[key]));
     return { ok: true, message: `${key}=${tunables[key]}` };
   }
-  if (!(NUMERIC_PARAMS as string[]).includes(path)) return { ok: false, message: `неизвестный параметр: ${path}` };
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) return { ok: false, message: `нужно число >= 0, получено ${value}` };
+  if (!(np as string[]).includes(path)) return { ok: false, message: `неизвестный параметр: ${path}` };
+  const pars = Number(value);
+  if (!Number.isFinite(pars) || pars < 0) return { ok: false, message: `нужно число >= 0, получено ${value}` };
   const target = tunables as unknown as Record<string, number>;
-  target[path] = parsed;
-  saveTunables();
-  audit("admin", "eco-config", path, String(parsed));
-  return { ok: true, message: `${path}=${parsed}` };
+  target[path] = pars;
+  st2();
+  audit("admin", "eco-config", path, String(pars));
+  return { ok: true, message: `${path}=${pars}` };
 };
 
-export const resetEcoConfig = (): void => {
-  tunables = { ...DEFAULT_ECO_TUNABLES };
-  saveTunables();
+export const rec = (): void => {
+  tunables = { ...det };
+  st2();
   audit("admin", "eco-config", "reset", "значения по умолчанию");
 };
 
-export const recentTx = (count: number): TxRecord[] => txLog.slice(-count);
+export const rt6 = (count: number): tr7[] => tl3.slice(-count);
 
-export const txReport = (count: number): string[] =>
-  recentTx(count).map((row) => {
+export const tr8 = (count: number): string[] =>
+  rt6(count).map((row) => {
     const time = new Date(row.t).toISOString().slice(11, 19);
     return `${time} ${row.from} -> ${row.to}: ${row.amount} (сбор ${row.fee}) ${row.kind}`;
   });
 
-export const ecoSummary = (): string[] => [
-  `циркуляция: ${circulation()} ${CURRENCY.symbol}`,
+export const es6 = (): string[] => [
+  `циркуляция: ${circ()} ${curr.symbol}`,
   `эмитировано: ${ledger.minted}, сожжено: ${ledger.burned} (сборы ${ledger.fees})`,
-  `множитель цен продажи: x${priceMultiplier().toFixed(2)} (цель ${CURRENCY.targetCirculation})`,
+  `множитель цен продажи: x${pm().toFixed(2)} (цель ${curr.targetCirculation})`,
   `эмитировано сегодня миром: ${ledger.mintToday}, лимит на игрока: ${tunables.mintCapPerDay}`,
   `комиссии: перевод ${tunables.transferFeePercent}%, рынок ${tunables.marketCommissionPercent}%`,
   `лимиты: перевод ${tunables.maxTransferPerTx}, приём/сутки ${tunables.maxReceivePerDay}, пара/сутки ${tunables.maxPerPairPerDay}`,
@@ -535,61 +529,61 @@ export const ecoSummary = (): string[] => [
   `защита спавна: ${tunables.spawnProtectEnabled ? "вкл" : "ВЫКЛ — в лобби можно ломать и строить"}`,
   `ранги: ${tunables.ranksEnabled ? "вкл" : "выкл (префикс снят, из кейса ранг не выпадет)"}`,
   `HUD: строка ${tunables.hudBarEnabled ? "вкл" : "выкл"}, сайдбар ${tunables.hudSidebarEnabled ? "вкл" : "выкл"}`,
-  `сделок всего: ${ledger.txCount}, в журнале: ${txLog.length}`,
+  `сделок всего: ${ledger.txCount}, в журнале: ${tl3.length}`,
 ];
 
-export const walletLines = (player: Player): string[] => {
+export const wl = (player: Player): string[] => {
   const meta = metaOf(player);
-  resetDaily(meta);
+  rd4(meta);
   const lines = [
-    t(player, "eco.wallet.balance", { coins: meta.coins, symbol: CURRENCY.symbol, locked: meta.lockedCoins }),
+    t(player, "eco.wallet.balance", { coins: meta.coins, symbol: curr.symbol, locked: meta.lockedCoins }),
     t(player, "eco.wallet.mint", { today: meta.mintToday, cap: tunables.mintCapPerDay }),
     t(player, "eco.wallet.receive", { today: meta.receiveToday, cap: tunables.maxReceivePerDay }),
     t(player, "eco.wallet.keys", { keys: meta.caseKeys, pulls: meta.casePulls, pity: meta.pity }),
-    t(player, "eco.wallet.market", { multiplier: priceMultiplier().toFixed(2) }),
+    t(player, "eco.wallet.market", { multiplier: pm().toFixed(2) }),
   ];
   return lines;
 };
 
-export const initEconomy = (): void => {
-  if (initialized) return;
-  initialized = true;
-  tunables = normalizeTunables(loadWorldJson<Partial<EcoTunables> | undefined>(META_KEYS.tunables, undefined));
-  const loadedLedger = loadWorldJson<EcoLedger | undefined>(META_KEYS.ledger, undefined);
-  if (loadedLedger) {
+export const ie = (): void => {
+  if (init) return;
+  init = true;
+  tunables = nt(lwj<Partial<et> | undefined>(mk2.tunables, undefined));
+  const ll2 = lwj<el2 | undefined>(mk2.ledger, undefined);
+  if (ll2) {
     ledger = {
-      accounts: loadedLedger.accounts && typeof loadedLedger.accounts === "object" ? loadedLedger.accounts : {},
-      minted: Number(loadedLedger.minted) || 0,
-      burned: Number(loadedLedger.burned) || 0,
-      fees: Number(loadedLedger.fees) || 0,
-      day: Number(loadedLedger.day) || 0,
-      mintToday: Number(loadedLedger.mintToday) || 0,
-      txCount: Number(loadedLedger.txCount) || 0,
+      accounts: ll2.accounts && typeof ll2.accounts === "object" ? ll2.accounts : {},
+      minted: Number(ll2.minted) || 0,
+      burned: Number(ll2.burned) || 0,
+      fees: Number(ll2.fees) || 0,
+      day: Number(ll2.day) || 0,
+      mintToday: Number(ll2.mintToday) || 0,
+      txCount: Number(ll2.txCount) || 0,
     };
   }
-  const storedTx = loadWorldJson<TxRecord[] | undefined>(META_KEYS.tx, undefined);
-  txLog = Array.isArray(storedTx) ? storedTx.filter((row) => row && typeof row.amount === "number") : [];
-  log.info("economy", `загружено: ${Object.keys(ledger.accounts).length} счетов, циркуляция ${circulation()}`);
+  const st10 = lwj<tr7[] | undefined>(mk2.tx, undefined);
+  tl3 = Array.isArray(st10) ? st10.filter((row) => row && typeof row.amount === "number") : [];
+  log.info("economy", `загружено: ${Object.keys(ledger.accounts).length} счетов, циркуляция ${circ()}`);
 };
 
-export const flushEconomy = (): void => {
-  persist();
+export const fe = (): void => {
+  pers();
 };
 
-export const unlockSweep = (): void => {
+export const us = (): void => {
   for (const player of world.getAllPlayers()) {
     const meta = metaOf(player);
     if (meta.lockedCoins <= 0 || meta.lockedUntil > Date.now()) continue;
-    const released = releaseLocked(player);
-    if (released <= 0) continue;
+    const rele = rl(player);
+    if (rele <= 0) continue;
     try {
-      player.sendMessage(t(player, "eco.unlock", { coins: released }));
+      player.sendMessage(t(player, "eco.unlock", { coins: rele }));
     } catch {
       continue;
     }
   }
 };
 
-export const syncAllBalances = (): void => {
+export const sab = (): void => {
   for (const player of world.getAllPlayers()) metaOf(player);
 };

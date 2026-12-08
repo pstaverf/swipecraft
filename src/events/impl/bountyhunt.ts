@@ -1,99 +1,99 @@
 import { Player, world } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { getProfile } from "../../meta/profiles";
-import { announce, announceTo, grantLoot, numData, pickRandom, soundAll, strData, titleAll } from "../api";
-import { EVENTS } from "../config";
-import type { ActiveEvent, EventHandler, FinishReason } from "../types";
+import { gp2 } from "../../meta/profiles";
+import { anno2, at2, gl3, nd2, pr5, sa2, sd5, ta } from "../api";
+import { even } from "../config";
+import type { ae2, eh, fr2 } from "../types";
 
-const CONFIG = EVENTS.bountyhunt;
+const conf3 = even.bountyhunt;
 
-const pickTarget = (active: ActiveEvent, excludeIds: string[] = []): Player | undefined => {
-  const candidates = world
+const pt2 = (active: ae2, ei: string[] = []): Player | undefined => {
+  const cand2 = world
     .getAllPlayers()
-    .filter((player) => !excludeIds.includes(player.id))
-    .map((player) => ({ player, kills: getProfile(player).kills }))
-    .sort((left, right) => right.kills - left.kills);
-  const qualified = candidates.filter((row) => row.kills >= CONFIG.minKills);
-  const chosen = qualified.length > 0 ? qualified[0].player : candidates.length > 0 ? pickRandom(candidates).player : undefined;
-  if (!chosen) return undefined;
-  active.data.targetId = chosen.id;
-  active.data.targetName = chosen.name;
-  return chosen;
+    .filter((player) => !ei.includes(player.id))
+    .map((player) => ({ player, kills: gp2(player).kills }))
+    .sort((left, righ) => righ.kills - left.kills);
+  const qual = cand2.filter((row) => row.kills >= conf3.minKills);
+  const chos = qual.length > 0 ? qual[0].player : cand2.length > 0 ? pr5(cand2).player : undefined;
+  if (!chos) return undefined;
+  active.data.targetId = chos.id;
+  active.data.targetName = chos.name;
+  return chos;
 };
 
-const markTarget = (target: Player, active: ActiveEvent): void => {
+const mt2 = (target: Player, active: ae2): void => {
   try {
-    target.addEffect("glowing", Math.round(CONFIG.glowingRefreshMs / 1000) + 5, { showParticles: false });
+    target.addEffect("glowing", Math.round(conf3.glowingRefreshMs / 1000) + 5, { showParticles: false });
   } catch (error) {
     log.error("events:bounty", `glowing: ${String(error)}`);
   }
-  announce("ev.bounty.target", { player: target.name, kills: getProfile(target).kills });
-  announceTo(target, "ev.bounty.youAreTarget", {});
+  anno2("ev.bounty.target", { player: target.name, kills: gp2(target).kills });
+  at2(target, "ev.bounty.youAreTarget", {});
 };
 
-export const bountyhuntEvent: EventHandler = {
+export const be: eh = {
   id: "bountyhunt",
-  minPlayers: CONFIG.minPlayers,
-  defaultDurationMs: CONFIG.durationMs,
+  minPlayers: conf3.minPlayers,
+  defaultDurationMs: conf3.durationMs,
 
-  start(active: ActiveEvent): void {
-    const target = pickTarget(active);
-    titleAll("ev.bounty.title", undefined, "ev.bounty.subtitle");
-    soundAll("random.orb", 1.2);
+  start(active: ae2): void {
+    const target = pt2(active);
+    ta("ev.bounty.title", undefined, "ev.bounty.subtitle");
+    sa2("random.orb", 1.2);
     if (!target) {
-      announce("ev.bounty.noTarget", {});
+      anno2("ev.bounty.noTarget", {});
       return;
     }
-    markTarget(target, active);
+    mt2(target, active);
   },
 
-  tick(active: ActiveEvent, now: number): void {
-    const targetId = strData(active, "targetId");
+  tick(active: ae2, now: number): void {
+    const targetId = sd5(active, "targetId");
     if (!targetId) {
-      const replacement = pickTarget(active);
-      if (replacement) markTarget(replacement, active);
+      const repl = pt2(active);
+      if (repl) mt2(repl, active);
       return;
     }
     const target = world.getAllPlayers().find((player) => player.id === targetId);
     if (!target) {
-      const replacement = pickTarget(active, [targetId]);
-      if (replacement) {
-        active.data.targetId = replacement.id;
-        active.data.targetName = replacement.name;
-        markTarget(replacement, active);
+      const repl = pt2(active, [targetId]);
+      if (repl) {
+        active.data.targetId = repl.id;
+        active.data.targetName = repl.name;
+        mt2(repl, active);
       }
       return;
     }
-    if (now - numData(active, "lastMarkAt") > CONFIG.glowingRefreshMs) {
+    if (now - nd2(active, "lastMarkAt") > conf3.glowingRefreshMs) {
       active.data.lastMarkAt = now;
-      markTarget(target, active);
+      mt2(target, active);
     }
   },
 
-  onPlayerKill(active: ActiveEvent, killer: Player, victim: Player): void {
-    const targetId = strData(active, "targetId");
+  onPlayerKill(active: ae2, killer: Player, victim: Player): void {
+    const targetId = sd5(active, "targetId");
     if (victim.id !== targetId) {
       if (killer.id === targetId) {
-        announce("ev.bounty.defended", { player: killer.name });
-        const next = pickTarget(active, [killer.id]);
-        if (next) markTarget(next, active);
+        anno2("ev.bounty.defended", { player: killer.name });
+        const next = pt2(active, [killer.id]);
+        if (next) mt2(next, active);
       }
       return;
     }
-    const granted = grantLoot(active, killer, CONFIG.loot, "bounty");
-    titleAll("ev.bounty.killed", { player: killer.name, victim: victim.name });
-    soundAll("random.levelup", 1);
-    announce("ev.bounty.reward", { player: killer.name, victim: victim.name, granted: granted ? "да" : "нет" });
+    const granted = gl3(active, killer, conf3.loot, "bounty");
+    ta("ev.bounty.killed", { player: killer.name, victim: victim.name });
+    sa2("random.levelup", 1);
+    anno2("ev.bounty.reward", { player: killer.name, victim: victim.name, granted: granted ? "да" : "нет" });
     active.data.targetId = "";
-    const next = pickTarget(active, [killer.id, victim.id]);
+    const next = pt2(active, [killer.id, victim.id]);
     if (next) {
-      markTarget(next, active);
+      mt2(next, active);
       active.data.targetId = next.id;
     }
   },
 
-  finish(active: ActiveEvent, reason: FinishReason): void {
-    const targetId = strData(active, "targetId");
+  finish(active: ae2, reason: fr2): void {
+    const targetId = sd5(active, "targetId");
     if (targetId) {
       const target = world.getAllPlayers().find((player) => player.id === targetId);
       if (target) {
@@ -104,7 +104,7 @@ export const bountyhuntEvent: EventHandler = {
         }
       }
     }
-    if (reason === "timeout") announce("ev.bounty.expired", {});
+    if (reason === "timeout") anno2("ev.bounty.expired", {});
     active.data.targetId = "";
   },
 };

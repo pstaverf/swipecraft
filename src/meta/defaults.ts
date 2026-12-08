@@ -1,6 +1,6 @@
-import type { ClansIndex, PlayerMeta } from "../types/domain";
+import type { ci2, pm2 } from "../types/domain";
 
-export const createPlayerMeta = (name: string): PlayerMeta => ({
+export const cpm = (name: string): pm2 => ({
   name,
   updatedAt: Date.now(),
   joinedAt: Date.now(),
@@ -50,7 +50,7 @@ export const createPlayerMeta = (name: string): PlayerMeta => ({
   donBlockReason: "",
 });
 
-export const emptyClansIndex = (): ClansIndex => ({
+export const eci = (): ci2 => ({
   clanIds: [],
   byPlayer: {},
   names: {},

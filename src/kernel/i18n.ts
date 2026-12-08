@@ -150,76 +150,63 @@ const en: Dict = {
   "common.seconds": "{n}s",
 };
 
-const dicts: Record<Lang, Dict> = { ru, en };
-const extra: Record<Lang, Dict> = { ru: {}, en: {} };
+const dict2: Record<Lang, Dict> = { ru, en };
+const extr: Record<Lang, Dict> = { ru: {}, en: {} };
 
-export const addDict = (lang: Lang, dict: Dict): void => {
-  Object.assign(extra[lang], dict);
+export const ad = (lang: Lang, dict: Dict): void => {
+  Object.assign(extr[lang], dict);
 };
 
-/**
- * Ключ, которого нет ни в одном словаре, раньше тихо уезжал в чат и в форму игрока
- * как «ui.donate.my». Теперь промах виден: warning пишется один раз на ключ (на живом
- * сервере это не спам), а headless-стаб падает на «нет неожиданных log.warn» — то есть
- * расхождение ru/en или ключ, записанный только в один словарь, ловится до деплоя.
- */
-/**
- * Тот же принцип, что и с пропущенным ключом: вызов, передающий не те имена параметров,
- * раньше показывал игроку «прокруток косметики: {rolls}» — и это было молча. Теперь
- * warning пишется один раз на ключ, и headless-стаб на нём падает.
- */
-const missingParams = new Set<string>();
+const mp = new Set<string>();
 
-const missingKeys = new Set<string>();
+const mk = new Set<string>();
 
-const lookup = (lang: Lang, key: string): string => {
-  const value = dicts[lang][key] ?? extra[lang][key] ?? dicts.ru[key] ?? extra.ru[key];
+const look = (lang: Lang, key: string): string => {
+  const value = dict2[lang][key] ?? extr[lang][key] ?? dict2.ru[key] ?? extr.ru[key];
   if (value !== undefined) return value;
-  if (!missingKeys.has(key)) {
-    missingKeys.add(key);
+  if (!mk.has(key)) {
+    mk.add(key);
     log.warn("i18n", `нет перевода для ключа «${key}» (запрошен как ${lang})`);
   }
   return key;
 };
 
-export const missingKeyCount = (): number => missingKeys.size;
-export const missingParamCount = (): number => missingParams.size;
+export const missingKeyCount = (): number => mk.size;
+export const missingParamCount = (): number => mp.size;
 
-const substitute = (key: string, template: string, params?: Record<string, string | number>): string => {
-  // проверка после подстановки, а не «были ли params»: самый частый промах — вызов вообще
-  // без параметров (кнопка «Запустить карьер за {cost} {symbol}» жила в таком виде)
-  const filled = params ? template.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] === undefined ? match : String(params[name]))) : template;
-  const left = filled.match(/\{(\w+)\}/);
-  if (left && !missingParams.has(key)) {
-    missingParams.add(key);
+const subs = (key: string, temp: string, params?: Record<string, string | number>): string => {
+      const fill2 = params ? temp.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] === undefined ? match : String(params[name]))) : temp;
+  const left = fill2.match(/\{(\w+)\}/);
+  if (left && !mp.has(key)) {
+    mp.add(key);
     log.warn("i18n", `в «${key}» не подставлен плейсхолдер {${left[1]}} — вызов передаёт другие параметры`);
   }
-  return filled;
+  return fill2;
 };
 
-const playerLangs = new Map<string, Lang>();
+const pl2 = new Map<string, Lang>();
 
-export const setLang = (playerId: string, lang: Lang): void => {
-  playerLangs.set(playerId, lang);
+export const sl2 = (playerId: string, lang: Lang): void => {
+  pl2.set(playerId, lang);
 };
 
-export const getLang = (playerId: string): Lang => playerLangs.get(playerId) ?? "ru";
+export const gl5 = (playerId: string): Lang => pl2.get(playerId) ?? "ru";
 
 export const t = (player: Player | undefined, key: string, params?: Record<string, string | number>): string =>
-  substitute(key, lookup(player ? getLang(player.id) : "ru", key), params);
+  subs(key, look(player ? gl5(player.id) : "ru", key), params);
 
 export const raw = (lang: Lang, key: string, params?: Record<string, string | number>): string =>
-  substitute(key, lookup(lang, key), params);
+  subs(key, look(lang, key), params);
 
-export const translate = raw;
+export const tran2 = raw;
 
 export const dictionaryStats = (): { ru: number; en: number; missingEn: string[]; missingRu: string[] } => {
-  const ruKeys = new Set([...Object.keys(dicts.ru), ...Object.keys(extra.ru)]);
-  const enKeys = new Set([...Object.keys(dicts.en), ...Object.keys(extra.en)]);
+  const rk2 = new Set([...Object.keys(dict2.ru), ...Object.keys(extr.ru)]);
+  const ek = new Set([...Object.keys(dict2.en), ...Object.keys(extr.en)]);
   return {
-    ru: ruKeys.size,
-    en: enKeys.size,
-    missingEn: [...ruKeys].filter((key) => !enKeys.has(key)).sort(),
-    missingRu: [...enKeys].filter((key) => !ruKeys.has(key)).sort(),
+    ru: rk2.size,
+    en: ek.size,
+    missingEn: [...rk2].filter((key) => !ek.has(key)).sort(),
+    missingRu: [...ek].filter((key) => !rk2.has(key)).sort(),
   };
 };

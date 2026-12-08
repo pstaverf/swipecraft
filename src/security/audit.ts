@@ -1,38 +1,38 @@
 import { Player, world } from "@minecraft/server";
-import { CONFIG, STORE_KEYS } from "../config";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import type { AuditEntry } from "../types/domain";
+import { conf3, sk2 } from "../config";
+import { lwj, swj } from "../kernel/store";
+import type { ae4 } from "../types/domain";
 
-let entries: AuditEntry[] = [];
+let entries: ae4[] = [];
 let dirty = false;
 
-export const initAudit = (): void => {
-  entries = loadWorldJson<AuditEntry[]>(STORE_KEYS.audit, []);
+export const ia2 = (): void => {
+  entries = lwj<ae4[]>(sk2.audit, []);
 };
 
 export const audit = (actor: string, action: string, target: string, detail: string): void => {
   entries.push({ t: Date.now(), actor, action, target, detail });
-  if (entries.length > CONFIG.profiles.maxAuditEntries) {
-    entries = entries.slice(-CONFIG.profiles.maxAuditEntries);
+  if (entries.length > conf3.profiles.maxAuditEntries) {
+    entries = entries.slice(-conf3.profiles.maxAuditEntries);
   }
   dirty = true;
 };
 
-export const flushAudit = (): void => {
+export const fa2 = (): void => {
   if (!dirty) return;
-  saveWorldJson(STORE_KEYS.audit, entries);
+  swj(sk2.audit, entries);
   dirty = false;
 };
 
-export const recentAudit = (count: number): AuditEntry[] => entries.slice(-count);
+export const ra = (count: number): ae4[] => entries.slice(-count);
 
-export const adminPlayers = (): Player[] =>
+export const ap = (): Player[] =>
   world.getAllPlayers().filter((player) => player.hasTag("admin"));
 
-export const notifyAdmins = (message: string): void => {
-  const admins = adminPlayers();
-  if (admins.length === 0) return;
-  for (const admin of admins) {
+export const na = (message: string): void => {
+  const admi = ap();
+  if (admi.length === 0) return;
+  for (const admin of admi) {
     try {
       admin.sendMessage(message);
     } catch {
@@ -41,8 +41,8 @@ export const notifyAdmins = (message: string): void => {
   }
 };
 
-export const auditReport = (count: number): string[] =>
-  recentAudit(count).map((entry) => {
+export const ar4 = (count: number): string[] =>
+  ra(count).map((entry) => {
     const time = new Date(entry.t).toISOString().slice(11, 19);
     return `${time} ${entry.actor} -> ${entry.action} ${entry.target} ${entry.detail}`.trim();
   });

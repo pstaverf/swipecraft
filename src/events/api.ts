@@ -1,15 +1,15 @@
 import { Player, Vector3, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { distance3d } from "../kernel/util";
-import { effectivePlaySeconds, getProfile } from "../meta/profiles";
+import { d3 } from "../kernel/util";
+import { eps, gp2 } from "../meta/profiles";
 import { audit } from "../security/audit";
-import { recordEvent } from "../meta/progress";
-import { EVENT_SCHEDULE } from "./config";
-import { giveStacks, rollTable } from "./loot";
-import type { ActiveEvent, LootTable } from "./types";
+import { re } from "../meta/progress";
+import { es } from "./config";
+import { gs, rt5 } from "./loot";
+import type { ae2, lt2 } from "./types";
 
-export const announce = (key: string, params?: Record<string, string | number>): void => {
+export const anno2 = (key: string, params?: Record<string, string | number>): void => {
   for (const player of world.getAllPlayers()) {
     try {
       player.sendMessage(t(player, key, params));
@@ -19,7 +19,7 @@ export const announce = (key: string, params?: Record<string, string | number>):
   }
 };
 
-export const announceTo = (player: Player, key: string, params?: Record<string, string | number>): void => {
+export const at2 = (player: Player, key: string, params?: Record<string, string | number>): void => {
   try {
     player.sendMessage(t(player, key, params));
   } catch {
@@ -27,11 +27,11 @@ export const announceTo = (player: Player, key: string, params?: Record<string, 
   }
 };
 
-export const titleAll = (key: string, params?: Record<string, string | number>, subtitleKey?: string): void => {
+export const ta = (key: string, params?: Record<string, string | number>, sk?: string): void => {
   for (const player of world.getAllPlayers()) {
     try {
       player.onScreenDisplay.setTitle(t(player, key, params), {
-        subtitle: subtitleKey ? t(player, subtitleKey, params) : undefined,
+        subtitle: sk ? t(player, sk, params) : undefined,
         fadeInDuration: 10,
         stayDuration: 50,
         fadeOutDuration: 15,
@@ -42,11 +42,11 @@ export const titleAll = (key: string, params?: Record<string, string | number>, 
   }
 };
 
-export const titleAllNamed = (titleKey: string, nameKey: string): void => {
+export const tan = (tk: string, nk: string): void => {
   for (const player of world.getAllPlayers()) {
     try {
-      player.onScreenDisplay.setTitle(t(player, titleKey, { name: t(player, nameKey) }), {
-        subtitle: t(player, nameKey),
+      player.onScreenDisplay.setTitle(t(player, tk, { name: t(player, nk) }), {
+        subtitle: t(player, nk),
         fadeInDuration: 10,
         stayDuration: 60,
         fadeOutDuration: 15,
@@ -57,17 +57,17 @@ export const titleAllNamed = (titleKey: string, nameKey: string): void => {
   }
 };
 
-export const soundAll = (soundId: string, pitch = 1): void => {
+export const sa2 = (si7: string, pitch = 1): void => {
   for (const player of world.getAllPlayers()) {
     try {
-      player.playSound(soundId, { pitch });
+      player.playSound(si7, { pitch });
     } catch {
       continue;
     }
   }
 };
 
-export const actionBarAll = (key: string, params?: Record<string, string | number>): void => {
+export const aba = (key: string, params?: Record<string, string | number>): void => {
   for (const player of world.getAllPlayers()) {
     try {
       player.onScreenDisplay.setActionBar(t(player, key, params));
@@ -77,14 +77,14 @@ export const actionBarAll = (key: string, params?: Record<string, string | numbe
   }
 };
 
-export const eligibleForReward = (player: Player): boolean => {
-  const profile = getProfile(player);
-  if (profile.banned) return false;
-  if (Date.now() - profile.joinedAt < EVENT_SCHEDULE.minAccountAgeMs) return false;
-  return effectivePlaySeconds(player) >= EVENT_SCHEDULE.minPlaySecondsForRewards;
+export const efr = (player: Player): boolean => {
+  const prof = gp2(player);
+  if (prof.banned) return false;
+  if (Date.now() - prof.joinedAt < es.minAccountAgeMs) return false;
+  return eps(player) >= es.minPlaySecondsForRewards;
 };
 
-export const markAwarded = (active: ActiveEvent, playerId: string): boolean => {
+export const ma = (active: ae2, playerId: string): boolean => {
   const map = (active.data.awarded as Record<string, boolean> | undefined) ?? {};
   if (map[playerId]) return true;
   map[playerId] = true;
@@ -92,57 +92,57 @@ export const markAwarded = (active: ActiveEvent, playerId: string): boolean => {
   return false;
 };
 
-export const grantLoot = (
-  active: ActiveEvent,
+export const gl3 = (
+  active: ae2,
   player: Player,
-  table: LootTable,
+  tabl2: lt2,
   reason: string,
 ): boolean => {
-  if (markAwarded(active, player.id)) return false;
-  if (!eligibleForReward(player)) {
-    announceTo(player, "ev.reward.ineligible", { minutes: Math.floor(EVENT_SCHEDULE.minPlaySecondsForRewards / 60) });
+  if (ma(active, player.id)) return false;
+  if (!efr(player)) {
+    at2(player, "ev.reward.ineligible", { minutes: Math.floor(es.minPlaySecondsForRewards / 60) });
     audit("events", "reward-denied", player.name, `${active.id}: ${reason}, мало времени в мире`);
     return false;
   }
-  const stacks = rollTable(table);
-  giveStacks(player, stacks);
-  recordEvent(player);
+  const stacks = rt5(tabl2);
+  gs(player, stacks);
+  re(player);
   audit("events", "reward", player.name, `${active.id}: ${reason}, ${stacks.length} предметов`);
   return true;
 };
 
-export const playersInRadius = (center: Vector3, radius: number, dimensionId: string): Player[] =>
+export const pir = (cent2: Vector3, radius: number, dimensionId: string): Player[] =>
   world
     .getAllPlayers()
     .filter((player) => {
       if (player.dimension.id !== dimensionId) return false;
-      return distance3d(player.location, center) <= radius;
+      return d3(player.location, cent2) <= radius;
     });
 
-export const pickRandom = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
+export const pr5 = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 
-export const randomPlayer = (): Player | undefined => {
+export const rp4 = (): Player | undefined => {
   const players = world.getAllPlayers();
   if (players.length === 0) return undefined;
   return players[Math.floor(Math.random() * players.length)];
 };
 
-export const numData = (active: ActiveEvent, key: string, fallback = 0): number => {
+export const nd2 = (active: ae2, key: string, fall = 0): number => {
   const value = active.data[key];
-  return typeof value === "number" ? value : fallback;
+  return typeof value === "number" ? value : fall;
 };
 
-export const strData = (active: ActiveEvent, key: string): string => {
+export const sd5 = (active: ae2, key: string): string => {
   const value = active.data[key];
   return typeof value === "string" ? value : "";
 };
 
-export const mapData = <T>(active: ActiveEvent, key: string): Record<string, T> => {
+export const md4 = <T>(active: ae2, key: string): Record<string, T> => {
   const value = active.data[key];
   if (value && typeof value === "object") return value as Record<string, T>;
-  const created: Record<string, T> = {};
-  active.data[key] = created;
-  return created;
+  const crea: Record<string, T> = {};
+  active.data[key] = crea;
+  return crea;
 };
 
 export const safe = (scope: string, fn: () => void): void => {
@@ -153,7 +153,7 @@ export const safe = (scope: string, fn: () => void): void => {
   }
 };
 
-export const removeEventTag = (tag: string): void => {
+export const ret = (tag: string): void => {
   for (const player of world.getAllPlayers()) {
     try {
       const entities = player.dimension.getEntities({ tags: [tag] });

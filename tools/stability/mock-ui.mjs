@@ -1,43 +1,37 @@
 export const ui = {
   shown: [],
   answers: [],
-  /**
-   * Политика ответов для soak-прогона: (record) => ответ | undefined. Нужна потому, что
-   * `answers` — глобальная очередь, а в soak формы десятков игроков идут вперемешку.
-   * run.mjs политика не выставляет, поэтому его очередь работает как раньше.
-   */
-  policy: undefined,
-  /** сколько show() бросило исключение (soak считает это отдельной инвариантностью) */
-  thrown: 0,
+    policy: undefined,
+    thrown: 0,
 };
 
-export const answer = (value) => {
+export const answ = (value) => {
   ui.answers.push(value);
 };
 
-export const reset = () => {
+export const rese = () => {
   ui.shown.length = 0;
   ui.answers.length = 0;
 };
 
 export const FormCancelationReason = { UserBusy: "UserBusy", UserClosed: "UserClosed" };
-export const FormResponseMode = { Modal: "modal", Action: "buttons", Message: "message" };
+export const frm = { Modal: "modal", Action: "buttons", Message: "message" };
 
 const fill = (record, values) =>
   values.map((value, index) => {
-    const control = record.controls[index];
-    if (!control) return value;
-    if (control.type === "dropdown" && typeof value === "number") return (control.options ?? [])[value] ?? String(value);
-    if (control.type === "slider" && typeof value === "string" && value.length > 0) return Number(value);
+    const cont = record.controls[index];
+    if (!cont) return value;
+    if (cont.type === "dropdown" && typeof value === "number") return (cont.options ?? [])[value] ?? String(value);
+    if (cont.type === "slider" && typeof value === "string" && value.length > 0) return Number(value);
     return value;
   });
 
-const shape = (value) => {
+const shap2 = (value) => {
   if (typeof value === "function") return value;
   return value;
 };
 
-const respond = (record, value) => {
+const resp = (record, value) => {
   if (value === undefined || value === null || value === "cancel") return { canceled: true, cancelationReason: FormCancelationReason.UserClosed };
   if (typeof value === "number") return { canceled: false, selection: value, response: undefined };
   if (Array.isArray(value)) return { canceled: false, formValues: fill(record, value), selection: undefined };
@@ -47,8 +41,7 @@ const respond = (record, value) => {
 const next = (record) => {
   ui.shown.push(record);
   if (ui.answers.length === 0) {
-    // soak-прогон: игрок «отвечает» по политике; undefined = форму закрыл, как и раньше
-    if (!ui.policy) return { canceled: true, cancelationReason: FormCancelationReason.UserClosed };
+        if (!ui.policy) return { canceled: true, cancelationReason: FormCancelationReason.UserClosed };
     let value;
     try {
       value = ui.policy(record);
@@ -57,15 +50,14 @@ const next = (record) => {
       record.policyError = String(error?.message ?? error);
       value = "cancel";
     }
-    return respond(record, value === undefined ? "cancel" : shape(value));
+    return resp(record, value === undefined ? "cancel" : shap2(value));
   }
   let value = ui.answers.shift();
   if (typeof value === "function") value = value(record);
-  return respond(record, value);
+  return resp(record, value);
 };
 
-
-class BaseForm {
+class bf {
   constructor(kind) {
     this.kind = kind;
     this.titleText = "";
@@ -128,19 +120,19 @@ class BaseForm {
   }
 }
 
-export class ActionFormData extends BaseForm {
+export class ActionFormData extends bf {
   constructor() {
     super("action");
   }
 }
 
-export class ModalFormData extends BaseForm {
+export class ModalFormData extends bf {
   constructor() {
     super("modal");
   }
 }
 
-export class MessageFormData extends BaseForm {
+export class mfd extends bf {
   constructor() {
     super("message");
   }
@@ -154,5 +146,5 @@ export class MessageFormData extends BaseForm {
   }
 }
 
-export const lastShown = () => ui.shown[ui.shown.length - 1];
-export const shownTitles = () => ui.shown.map((row) => `${row.kind}:${row.title}`);
+export const ls = () => ui.shown[ui.shown.length - 1];
+export const st4 = () => ui.shown.map((row) => `${row.kind}:${row.title}`);

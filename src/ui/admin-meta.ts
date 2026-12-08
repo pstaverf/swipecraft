@@ -1,29 +1,29 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { CURRENCY } from "../meta/config";
-import { sendPaged, busyNote, labelIndex, numOf, onlinePlayers, report } from "./common";
+import { curr } from "../meta/config";
+import { sendPaged, bn, li, no, op, repo } from "./common";
 import {
-  metaAdminLines,
-  metaCaseLines,
-  metaChangeParam,
-  metaFlush,
-  metaResetConfig,
-  metaStatusLines,
-  metaTxLines,
+  mal2,
+  mcl,
+  mcp,
+  mf,
+  mrc,
+  msl,
+  mtl,
 } from "../meta/index";
-import { accountsReport, balance, burn, ecoSummary, getTunables, lockedBalance, mint } from "../meta/economy";
-import { forceDisband, pruneClans, storageReport, warInfo, clanCacheStats, flushClans, syncMembers } from "../meta/clans";
-import { marketRemove, marketSizeBytes, marketStats } from "../meta/market";
-import { caseStatsLines } from "../meta/cases";
-import { donorReport, queueReport, releaseAll } from "../meta/donations";
-import { openDonAdmin } from "./donations";
-import { openWorldMods } from "./world";
-import { openAdminPanel } from "./admin";
-import { marketAdminList } from "./market";
+import { ar, bala, burn, es6, getTunables, lb2, mint } from "../meta/economy";
+import { fd3, pc4, sr2, wi, ccs, fc6, sm4 } from "../meta/clans";
+import { mr2, msb, ms3 } from "../meta/market";
+import { csl } from "../meta/cases";
+import { dr3, qr, ra2 } from "../meta/donations";
+import { oda } from "./donations";
+import { owm } from "./world";
+import { oap } from "./admin";
+import { mal } from "./market";
 
-const ECO_PARAMS = [
+const ep = [
   "transferFeePercent",
   "marketCommissionPercent",
   "mintCapPerDay",
@@ -45,12 +45,12 @@ const text = (value: string): { ok: boolean; key: string; params: Record<string,
   params: { text: value },
 });
 
-const openEcoParams = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:eco:params", async () => {
+const oep = async (player: Player): Promise<void> => {
+  await sra("ui:admin:eco:params", async () => {
     const tunables = getTunables();
     const form = new ModalFormData()
       .title(t(player, "ui.admin.eco.params"))
-      .dropdown(t(player, "ui.admin.eco.param"), ECO_PARAMS, { defaultValueIndex: 0 })
+      .dropdown(t(player, "ui.admin.eco.param"), ep, { defaultValueIndex: 0 })
       .textField(t(player, "ui.value"), "5", { defaultValue: String(tunables.transferFeePercent) })
       .toggle(t(player, "ui.admin.eco.queue"), { defaultValue: tunables.queueEnabled })
       .toggle(t(player, "ui.admin.eco.trails"), { defaultValue: tunables.donorTrailsEnabled })
@@ -60,68 +60,66 @@ const openEcoParams = async (player: Player): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const values = response.formValues;
-    const path = ECO_PARAMS[labelIndex(ECO_PARAMS, values[0])];
+    const path = ep[li(ep, values[0])];
     if (!path) {
       player.sendMessage(t(player, "ui.errInput"));
       return;
     }
-    report(player, text(metaChangeParam(path, String(values[1] ?? "")).message));
-    report(player, text(metaChangeParam("queueEnabled", values[2] ? "true" : "false").message));
-    report(player, text(metaChangeParam("donorTrailsEnabled", values[3] ? "true" : "false").message));
-    // четвёртый тумблер мог не прийти в ответе (форма открыта до обновления конфига) —
-    // «undefined» читаем как «не трогать», а не как «выключить авто-шахты молча»
-    if (values[4] !== undefined) report(player, text(metaChangeParam("quarryEnabled", values[4] ? "true" : "false").message));
-    if (values[5] !== undefined) report(player, text(metaChangeParam("totemsEnabled", values[5] ? "true" : "false").message));
-    player.sendMessage(ecoSummary().slice(0, 4).join("\n"));
+    repo(player, text(mcp(path, String(values[1] ?? "")).message));
+    repo(player, text(mcp("queueEnabled", values[2] ? "true" : "false").message));
+    repo(player, text(mcp("donorTrailsEnabled", values[3] ? "true" : "false").message));
+            if (values[4] !== undefined) repo(player, text(mcp("quarryEnabled", values[4] ? "true" : "false").message));
+    if (values[5] !== undefined) repo(player, text(mcp("totemsEnabled", values[5] ? "true" : "false").message));
+    player.sendMessage(es6().slice(0, 4).join("\n"));
   });
 };
 
-const openMintBurn = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:eco:mint", async () => {
-    const candidates = onlinePlayers();
-    if (candidates.length === 0) {
+const omb = async (player: Player): Promise<void> => {
+  await sra("ui:admin:eco:mint", async () => {
+    const cand2 = op();
+    if (cand2.length === 0) {
       player.sendMessage(t(player, "ui.err.noPlayer"));
       return;
     }
     const form = new ModalFormData()
       .title(t(player, "ui.admin.eco.mint"))
-      .dropdown(t(player, "ui.pick.player"), candidates.map((row) => row.name), { defaultValueIndex: 0 })
+      .dropdown(t(player, "ui.pick.player"), cand2.map((row) => row.name), { defaultValueIndex: 0 })
       .toggle(t(player, "ui.admin.eco.mintMode"), { defaultValue: true })
-      .textField(`${t(player, "ui.amount")} ${CURRENCY.symbol}`, "1000", { defaultValue: "1000" })
+      .textField(`${t(player, "ui.amount")} ${curr.symbol}`, "1000", { defaultValue: "1000" })
       .textField(t(player, "ui.note"), "manual", { defaultValue: "manual" })
       .submitButton(t(player, "ui.confirm"));
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const values = response.formValues;
-    const target = candidates.find((row) => row.name === String(values[0] ?? ""));
-    const amount = numOf(values[2], 0);
+    const target = cand2.find((row) => row.name === String(values[0] ?? ""));
+    const amount = no(values[2], 0);
     const note = String(values[3] ?? "manual").slice(0, 60);
     if (!target || amount <= 0) {
       player.sendMessage(t(player, "ui.errInput"));
       return;
     }
     const result = values[1] ? mint(target, amount, `admin:${note}`) : burn(target, amount, `admin:${note}`);
-    report(player, result);
+    repo(player, result);
     player.sendMessage(
-      t(player, "eco.wallet.balance", { coins: balance(target), locked: lockedBalance(target), symbol: CURRENCY.symbol }),
+      t(player, "eco.wallet.balance", { coins: bala(target), locked: lb2(target), symbol: curr.symbol }),
     );
   });
 };
 
-const openEcoAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:eco", async () => {
-    const actions = ["params", "mint", "tx", "accounts", "reset", "back"];
+const oea = async (player: Player): Promise<void> => {
+  await sra("ui:admin:eco", async () => {
+    const acti = ["params", "mint", "tx", "accounts", "reset", "back"];
     const form = new ActionFormData()
       .title(t(player, "ui.admin.eco"))
-      .body([...ecoSummary(), ...accountsReport().slice(0, 6)].join("\n").slice(0, 1800))
+      .body([...es6(), ...ar().slice(0, 6)].join("\n").slice(0, 1800))
       .button(t(player, "ui.admin.eco.params"))
       .button(t(player, "ui.admin.eco.mint"))
       .button(t(player, "ui.admin.eco.tx"))
@@ -130,82 +128,82 @@ const openEcoAdmin = async (player: Player): Promise<void> => {
       .button(t(player, "ui.admin.meta"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "params":
-        await openEcoParams(player);
+        await oep(player);
         return;
       case "mint":
-        await openMintBurn(player);
+        await omb(player);
         return;
       case "tx":
-        sendPaged(player, metaTxLines(15));
+        sendPaged(player, mtl(15));
         return;
       case "accounts":
-        sendPaged(player, accountsReport());
+        sendPaged(player, ar());
         return;
       case "reset":
-        report(player, text(metaResetConfig()));
+        repo(player, text(mrc()));
         return;
       default:
-        await openMetaAdmin(player);
+        await oma3(player);
     }
   });
 };
 
-const openClanAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:clans", async () => {
-    const rows = warInfo().slice(0, 12);
-    const actions = rows.map((row) => row.id);
+const oca2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:clans", async () => {
+    const rows = wi().slice(0, 12);
+    const acti = rows.map((row) => row.id);
     const form = new ActionFormData()
       .title(t(player, "ui.admin.clans"))
       .body(
         [
-          ...storageReport(),
-          `кэш: ${clanCacheStats().docs}/${clanCacheStats().dirty}`,
-          ...rows.map((row) => `${row.name} · ${row.members} · ${row.score} · ${row.bank} ${CURRENCY.symbol} · ${row.wars}`),
+          ...sr2(),
+          `кэш: ${ccs().docs}/${ccs().dirty}`,
+          ...rows.map((row) => `${row.name} · ${row.members} · ${row.score} · ${row.bank} ${curr.symbol} · ${row.wars}`),
         ]
           .join("\n")
           .slice(0, 1800),
       );
     for (const row of rows) form.button(`${t(player, "ui.admin.forceDisband")} · ${row.name}`);
-    actions.push("prune");
+    acti.push("prune");
     form.button(t(player, "ui.admin.clans.prune"));
-    actions.push("sync");
+    acti.push("sync");
     form.button(t(player, "ui.admin.clans.sync"));
-    actions.push("flush");
+    acti.push("flush");
     form.button(t(player, "ui.admin.clans.flush"));
-    actions.push("back");
+    acti.push("back");
     form.button(t(player, "ui.admin.meta"));
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (!action) return;
     if (action === "prune") {
-      report(player, text(`${t(player, "ui.admin.clans.prune")}: ${pruneClans()}`));
+      repo(player, text(`${t(player, "ui.admin.clans.prune")}: ${pc4()}`));
       return;
     }
     if (action === "sync") {
-      report(player, text(`${t(player, "ui.admin.clans.sync")}: ${syncMembers()}`));
+      repo(player, text(`${t(player, "ui.admin.clans.sync")}: ${sm4()}`));
       return;
     }
     if (action === "flush") {
-      metaFlush();
-      report(player, text(`${t(player, "ui.admin.clans.flush")}: ${flushClans()}`));
+      mf();
+      repo(player, text(`${t(player, "ui.admin.clans.flush")}: ${fc6()}`));
       return;
     }
-    await confirmDisband(player, action);
+    await cd2(player, action);
   });
 };
 
-const confirmDisband = async (player: Player, clanId: string): Promise<void> => {
-  const actions = ["yes", "no"];
+const cd2 = async (player: Player, clanId: string): Promise<void> => {
+  const acti = ["yes", "no"];
   const form = new ActionFormData()
     .title(t(player, "ui.admin.forceDisband"))
     .body(`${clanId}\n${t(player, "ui.clan.disband.warn")}`)
@@ -213,81 +211,81 @@ const confirmDisband = async (player: Player, clanId: string): Promise<void> => 
     .button(t(player, "common.no"));
   const response = await form.show(player);
   if (response.canceled || response.selection === undefined) {
-    busyNote(player, response);
+    bn(player, response);
     return;
   }
-  if (actions[response.selection] === "yes") report(player, forceDisband(player.name, clanId));
+  if (acti[response.selection] === "yes") repo(player, fd3(player.name, clanId));
 };
 
-const openMarketAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:market", async () => {
-    const rows = marketAdminList(10);
-    const actions = rows.map((row) => row.id);
+const oma2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:market", async () => {
+    const rows = mal(10);
+    const acti = rows.map((row) => row.id);
     const form = new ActionFormData()
       .title(t(player, "ui.admin.market"))
       .body(
-        [...marketStats(), `байт: ${marketSizeBytes()}`, ...rows.map((row) => `${row.id} · ${row.item.typeId.replace("minecraft:", "")} x${row.item.amount} · ${row.price} · ${row.sellerName}`)].join("\n").slice(0, 1800),
+        [...ms3(), `байт: ${msb()}`, ...rows.map((row) => `${row.id} · ${row.item.typeId.replace("minecraft:", "")} x${row.item.amount} · ${row.price} · ${row.sellerName}`)].join("\n").slice(0, 1800),
       );
     for (const row of rows) form.button(`${t(player, "ui.admin.market.remove")} · ${row.item.typeId.replace("minecraft:", "")} x${row.item.amount}`);
-    actions.push("back");
+    acti.push("back");
     form.button(t(player, "ui.admin.meta"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (!action || action === "back") {
-      await openMetaAdmin(player);
+      await oma3(player);
       return;
     }
-    report(player, text(marketRemove(player.name, action) ? t(player, "mkt.cancelled", { id: action, item: "", amount: 0, price: 0 }) : t(player, "mkt.notFound")));
+    repo(player, text(mr2(player.name, action) ? t(player, "mkt.cancelled", { id: action, item: "", amount: 0, price: 0 }) : t(player, "mkt.notFound")));
   });
 };
 
-const openCasesAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:cases", async () => {
+const oca = async (player: Player): Promise<void> => {
+  await sra("ui:admin:cases", async () => {
     const form = new ActionFormData()
       .title(t(player, "ui.admin.cases"))
-      .body([...caseStatsLines(), ...metaCaseLines(10)].join("\n").slice(0, 1800))
+      .body([...csl(), ...mcl(10)].join("\n").slice(0, 1800))
       .button(t(player, "ui.admin.meta"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    await openMetaAdmin(player);
+    await oma3(player);
   });
 };
 
-const openQueueAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:queue", async () => {
-    const actions = ["release", "don", "back"];
+const oqa2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:queue", async () => {
+    const acti = ["release", "don", "back"];
     const form = new ActionFormData()
       .title(t(player, "ui.admin.queue"))
-      .body([...queueReport(), ...donorReport()].join("\n").slice(0, 1800))
+      .body([...qr(), ...dr3()].join("\n").slice(0, 1800))
       .button(t(player, "ui.admin.queue.release"))
       .button(t(player, "ui.admin.don"))
       .button(t(player, "ui.admin.meta"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "release":
-        player.sendMessage(t(player, "ui.admin.queue.released", { count: releaseAll() }));
+        player.sendMessage(t(player, "ui.admin.queue.released", { count: ra2() }));
         return;
       case "don":
-        await openDonAdmin(player);
+        await oda(player);
         return;
       default:
-        await openMetaAdmin(player);
+        await oma3(player);
     }
   });
 };
 
-const META_ADMIN_ENTRIES: readonly { readonly key: string; readonly action: string }[] = [
+const mae: readonly { readonly key: string; readonly action: string }[] = [
   { key: "admin.meta.status", action: "status" },
   { key: "ui.admin.eco", action: "eco" },
   { key: "ui.admin.clans", action: "clans" },
@@ -299,42 +297,42 @@ const META_ADMIN_ENTRIES: readonly { readonly key: string; readonly action: stri
   { key: "ui.menu", action: "back" },
 ];
 
-export const openMetaAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:meta", async () => {
-    const form = new ActionFormData().title(t(player, "ui.admin.meta")).body(metaAdminLines().join("\n").slice(0, 1800));
-    for (const entry of META_ADMIN_ENTRIES) form.button(t(player, entry.key));
+export const oma3 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:meta", async () => {
+    const form = new ActionFormData().title(t(player, "ui.admin.meta")).body(mal2().join("\n").slice(0, 1800));
+    for (const entry of mae) form.button(t(player, entry.key));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (META_ADMIN_ENTRIES[response.selection]?.action) {
+    switch (mae[response.selection]?.action) {
       case "status":
-        sendPaged(player, metaStatusLines());
+        sendPaged(player, msl());
         return;
       case "eco":
-        await openEcoAdmin(player);
+        await oea(player);
         return;
       case "clans":
-        await openClanAdmin(player);
+        await oca2(player);
         return;
       case "market":
-        await openMarketAdmin(player);
+        await oma2(player);
         return;
       case "cases":
-        await openCasesAdmin(player);
+        await oca(player);
         return;
       case "don":
-        await openDonAdmin(player);
+        await oda(player);
         return;
       case "queue":
-        await openQueueAdmin(player);
+        await oqa2(player);
         return;
       case "world":
-        await openWorldMods(player);
+        await owm(player);
         return;
       default:
-        await openAdminPanel(player);
+        await oap(player);
     }
   });
 };

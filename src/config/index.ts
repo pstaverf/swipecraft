@@ -1,4 +1,4 @@
-export const CONFIG = {
+export const conf3 = {
   brand: "Swipecraft",
   lobby: {
     x: 0,
@@ -35,38 +35,26 @@ export const CONFIG = {
     inventoryScanTicks: 60,
   },
   quarry: {
-    /** как часто делать проход по карьерам (такт = 50 мс) */
-    everyTicks: 20,
-    /** гарантированный минимум на карьер за проход и общий «бонус» на все карьеры */
-    cellsPerClaim: 1,
+        everyTicks: 20,
+        cellsPerClaim: 1,
     extraCells: 6,
-    /** сколько пропусков подряд можно проскочить, прежде чем такт закончится */
-    maxSkipPerCell: 40,
+        maxSkipPerCell: 40,
     maxClaims: 40,
-    /** карьер = квадрат (2r+1)² на depth ярусов вниз от точки запуска */
-    radius: 5,
+        radius: 5,
     depth: 8,
-    /** глубже этого не копаем (и не выше maxY: у спавна и на поверхности карьер бесполезен) */
-    maxY: 62,
+        maxY: 62,
     minY: -56,
     minDistance: 20,
     setupCost: 1200,
-    /** буфер в стопках: полный — копать стопорится, пока игрок не заберёт добычу */
-    bufferStacks: 8,
+        bufferStacks: 8,
   },
   totems: {
-    /** предмет-носитель: ванический тотем, который обряд превращает в зачарованный */
-    carrier: "minecraft:totem_of_undying",
-    /** сколько секунд после спасения удары по игроку гасятся (как ванильный тотем, иначе «спасли и добили») */
-    immunityMs: 2500,
-    /** пауза между спасениями у одного игрока */
-    saveCooldownMs: 90_000,
-    /** потолок спасений на игрока в сутки */
-    savesPerDay: 3,
-    /** потолок обрядов на игрока в сутки */
-    forgesPerDay: 2,
-    /** размер реестра: разряженные записи живут spentTtlDays и потом вычищаются */
-    maxActive: 400,
+        carrier: "minecraft:totem_of_undying",
+        immunityMs: 2500,
+        saveCooldownMs: 90_000,
+        savesPerDay: 3,
+        forgesPerDay: 2,
+        maxActive: 400,
     spentTtlDays: 7,
     pruneEveryTicks: 600,
     tiers: {
@@ -102,20 +90,14 @@ export const CONFIG = {
     },
   },
   spawnProtect: {
-    /** как часто напоминать игроку, почему блок не трогается: спам в чате хуже тишины */
-    noticeEveryMs: 8_000,
-    /** откатывать установку блоков в лобби (beforeEvents.playerPlaceBlock в 2.11 нет) */
-    denyPlace: true,
-    /** вёдра: точной цели у события нет, поэтому судим по позиции игрока */
-    denyBuckets: true,
-    /** вырезать клетки спавна из impactedBlocks взрыва */
-    denyExplosions: true,
-    /** сколько клеток взрыва вообще смотреть: хвост длинного списка остаётся как есть */
-    explosionScanCap: 512,
+        noticeEveryMs: 8_000,
+        denyPlace: true,
+        denyBuckets: true,
+        denyExplosions: true,
+        explosionScanCap: 512,
   },
   spawn: {
-    /** сторона площади спавна (нечётная), центр — CONFIG.lobby.x/z */
-    size: 25,
+        size: 25,
     pillarHeight: 5,
     pathLength: 8,
     blocksPerRun: 120,
@@ -125,18 +107,12 @@ export const CONFIG = {
     repairAfterMissing: 4,
   },
   hud: {
-    /** период action bar'а: 40 тиков = 2 с; чаще смысла нет — числа меняются раз в минуту */
-    everyTicks: 40,
-    /** сайдбар — мировой ресурс, его перерисовываем реже */
-    sidebarEveryTicks: 100,
-    /** сколько игроков обслуживается за один проход бара (бюджет тика) */
-    budget: 8,
-    /** строк топа по монетам в сайдбаре */
-    sidebarRows: 5,
-    /** id объектива: чужой объектив ломать нельзя, поэтому у нас свой */
-    sidebarObjective: "sw_hud",
-    /** заголовок ставится один раз при создании объектива: displayName у него readonly */
-    sidebarTitle: "§6Swipecraft",
+        everyTicks: 40,
+        sidebarEveryTicks: 100,
+        budget: 8,
+        sidebarRows: 5,
+        sidebarObjective: "sw_hud",
+        sidebarTitle: "§6Swipecraft",
   },
   profiles: {
     flushTicks: 20 * 60,
@@ -147,7 +123,7 @@ export const CONFIG = {
   },
 } as const;
 
-export const STORE_KEYS = {
+export const sk2 = {
   season: "sw:season",
   border: "sw:border",
   acConfig: "sw:ac:cfg",

@@ -1,37 +1,28 @@
 import { Player, Vector3 } from "@minecraft/server";
 
-export const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+export const clam2 = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-export const distance2d = (a: Vector3, b: Vector3): number => Math.hypot(a.x - b.x, a.z - b.z);
+export const d2 = (a: Vector3, b: Vector3): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-export const distance3d = (a: Vector3, b: Vector3): number =>
+export const d3 = (a: Vector3, b: Vector3): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/**
- * Короткий уникальный id записи: метка времени + монотонный счётчик.
- *
- * `Math.random()` для идентификаторов не годился: при пачке записей, созданных за одну
- * миллисекунду (массовая выставка лотов, несколько заявок доната, два клана из одного
- * скрипта), 1296 случайных вариантов сталкиваются по закону дней рождения — а id является
- * ключом поиска («купить лот lp…», «клуб c…»), и дубликат значит «продал не то».
- * Счётчик гарантирует уникальность внутри процесса, время — между перезапусками.
- */
-let idSeq = 0;
+let is6 = 0;
 
 export const uniqueId = (prefix: string): string => {
-  idSeq += 1;
-  return `${prefix}${Date.now().toString(36)}${idSeq.toString(36)}`;
+  is6 += 1;
+  return `${prefix}${Date.now().toString(36)}${is6.toString(36)}`;
 };
 
-export const randomInt = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
+export const ri = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 
-export const randomPointInRing = (minRadius: number, maxRadius: number): { x: number; z: number } => {
-  const angle = Math.random() * Math.PI * 2;
+export const rpir = (minRadius: number, maxRadius: number): { x: number; z: number } => {
+  const angl = Math.random() * Math.PI * 2;
   const radius = Math.sqrt(Math.random()) * (maxRadius - minRadius) + minRadius;
-  return { x: Math.round(Math.cos(angle) * radius), z: Math.round(Math.sin(angle) * radius) };
+  return { x: Math.round(Math.cos(angl) * radius), z: Math.round(Math.sin(angl) * radius) };
 };
 
-export const formatDuration = (ms: number): string => {
+export const fd2 = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(total / 86400);
   const hours = Math.floor((total % 86400) / 3600);
@@ -43,7 +34,7 @@ export const formatDuration = (ms: number): string => {
   return `${seconds}с`;
 };
 
-export const formatClock = (ms: number): string => {
+export const fc3 = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
@@ -52,19 +43,13 @@ export const formatClock = (ms: number): string => {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 };
 
-export const shortId = (id: string): string => id.slice(0, 8);
+export const si6 = (id: string): string => id.slice(0, 8);
 
-/**
- * Ключ суток — целое число суток с эпохи. Все «за сегодня» в мире считаются по нему,
- * поэтому у него один владелец: экономический лимит минт, стрик, сыгранное время и
- * ранги должны переключаться в одну и ту же секунду. Иначе на границе суток игрок
- * ловит «сначала зачлось вчерашнему дню, потом сегодняшнему» (или наоборот).
- */
-export const DAY_MS = 86_400_000;
+export const dm2 = 86_400_000;
 
-export const dayIndex = (now: number = Date.now()): number => Math.floor(now / DAY_MS);
+export const di4 = (now: number = Date.now()): number => Math.floor(now / dm2);
 
-export const isMobile = (player: Player): boolean => {
+export const im2 = (player: Player): boolean => {
   try {
     return player.clientSystemInfo.platformType === "Mobile";
   } catch {
@@ -72,23 +57,23 @@ export const isMobile = (player: Player): boolean => {
   }
 };
 
-export const chunkKey = (x: number, z: number): string => `${Math.floor(x / 16)}:${Math.floor(z / 16)}`;
+export const ck3 = (x: number, z: number): string => `${Math.floor(x / 16)}:${Math.floor(z / 16)}`;
 
-export const median = (values: number[]): number => {
+export const medi = (values: number[]): number => {
   if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+  const sort2 = [...values].sort((a, b) => a - b);
+  const midd = Math.floor(sort2.length / 2);
+  return sort2.length % 2 === 0 ? (sort2[midd - 1] + sort2[midd]) / 2 : sort2[midd];
 };
 
-export const stdDev = (values: number[]): number => {
+export const sd6 = (values: number[]): number => {
   if (values.length < 2) return 0;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
-  return Math.sqrt(variance);
+  const vari = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+  return Math.sqrt(vari);
 };
 
-export const horizontalSpeed = (from: Vector3, to: Vector3, ticks: number): number => {
+export const hs = (from: Vector3, to: Vector3, ticks: number): number => {
   if (ticks <= 0) return 0;
   return (Math.hypot(to.x - from.x, to.z - from.z) * 20) / ticks;
 };

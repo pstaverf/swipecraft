@@ -1,104 +1,104 @@
 import { ItemStack, Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { clamp } from "../kernel/util";
+import { lwj, swj } from "../kernel/store";
+import { clam2 } from "../kernel/util";
 import { audit } from "../security/audit";
-import { CASE_ECONOMY, CASES, META_KEYS, RARITY_COLOR, RARITY_LABEL } from "./config";
-import { burn, getTunables, metaOf, payKeys } from "./economy";
-import { markDirty } from "./balances";
-import { deserializeItem } from "./market";
+import { ce2, case2, mk2, rc4, rl3 } from "./config";
+import { burn, getTunables, metaOf, pk } from "./economy";
+import { md3 } from "./balances";
+import { di } from "./market";
 import "./messages";
-import type { CaseEntry, CaseId, CaseLogEntry, Rarity, SerializedItem } from "../types/domain";
+import type { ce5, ci7, cle, rari, si2 } from "../types/domain";
 
-export interface CaseStats {
+export interface cs10 {
   pulls: number;
   byCase: Record<string, number>;
   byRarity: Record<string, number>;
   byItem: Record<string, number>;
 }
 
-export interface OpenResult {
+export interface or4 {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
   lines?: string[];
 }
 
-let caseLog: CaseLogEntry[] = [];
-let stats: CaseStats = { pulls: 0, byCase: {}, byRarity: {}, byItem: {} };
+let caseLog: cle[] = [];
+let stat3: cs10 = { pulls: 0, byCase: {}, byRarity: {}, byItem: {} };
 let dirty = false;
 
-const RANDOM_LIMIT = 5;
+const rl2 = 5;
 
-const weightOf = (entry: CaseEntry): number => Math.max(0, entry.weight);
+const wo2 = (entry: ce5): number => Math.max(0, entry.weight);
 
-export const poolWeight = (pool: CaseEntry[]): number => pool.reduce((sum, entry) => sum + weightOf(entry), 0);
+export const pw2 = (pool: ce5[]): number => pool.reduce((sum, entry) => sum + wo2(entry), 0);
 
-export const oddsOf = (caseId: CaseId): { entry: CaseEntry; percent: number }[] => {
-  const def = CASES[caseId];
-  const total = poolWeight(def.pool);
+export const oo4 = (caseId: ci7): { entry: ce5; percent: number }[] => {
+  const def = case2[caseId];
+  const total = pw2(def.pool);
   if (total <= 0) return [];
-  return def.pool.map((entry) => ({ entry, percent: (weightOf(entry) / total) * 100 }));
+  return def.pool.map((entry) => ({ entry, percent: (wo2(entry) / total) * 100 }));
 };
 
-export const rarityOdds = (caseId: CaseId): { rarity: Rarity; percent: number }[] => {
-  const total = poolWeight(CASES[caseId].pool);
-  const merged = new Map<Rarity, number>();
+export const ro = (caseId: ci7): { rarity: rari; percent: number }[] => {
+  const total = pw2(case2[caseId].pool);
+  const merg = new Map<rari, number>();
   if (total <= 0) return [];
-  for (const entry of CASES[caseId].pool) {
-    merged.set(entry.rarity, (merged.get(entry.rarity) ?? 0) + weightOf(entry));
+  for (const entry of case2[caseId].pool) {
+    merg.set(entry.rarity, (merg.get(entry.rarity) ?? 0) + wo2(entry));
   }
-  return [...merged.entries()]
+  return [...merg.entries()]
     .map(([rarity, weight]) => ({ rarity, percent: (weight / total) * 100 }))
-    .sort((left, right) => right.percent - left.percent);
+    .sort((left, righ) => righ.percent - left.percent);
 };
 
-export const casePrice = (caseId: CaseId): { coins: number; keys: number } => {
+export const cp4 = (caseId: ci7): { coins: number; keys: number } => {
   const percent = getTunables().casePricePercent;
   return {
-    coins: Math.round((CASES[caseId].priceCoins * clamp(percent, 10, 400)) / 100),
-    keys: CASES[caseId].priceKeys,
+    coins: Math.round((case2[caseId].priceCoins * clam2(percent, 10, 400)) / 100),
+    keys: case2[caseId].priceKeys,
   };
 };
 
-export const oddsLines = (viewer: Player, caseId: CaseId): string[] => {
-  const lines = [t(viewer, "case.odds.header", { case: CASES[caseId].label, rolls: CASES[caseId].rolls })];
-  for (const row of rarityOdds(caseId)) {
-    lines.push(t(viewer, "case.odds.rarity", { color: RARITY_COLOR[row.rarity], rarity: RARITY_LABEL[row.rarity], percent: row.percent.toFixed(2) }));
+export const ol2 = (view2: Player, caseId: ci7): string[] => {
+  const lines = [t(view2, "case.odds.header", { case: case2[caseId].label, rolls: case2[caseId].rolls })];
+  for (const row of ro(caseId)) {
+    lines.push(t(view2, "case.odds.rarity", { color: rc4[row.rarity], rarity: rl3[row.rarity], percent: row.percent.toFixed(2) }));
   }
-  for (const row of oddsOf(caseId)) {
+  for (const row of oo4(caseId)) {
     lines.push(
-      t(viewer, "case.odds.entry", {
-        color: RARITY_COLOR[row.entry.rarity],
+      t(view2, "case.odds.entry", {
+        color: rc4[row.entry.rarity],
         item: row.entry.item.replace("minecraft:", ""),
         min: row.entry.min,
         max: row.entry.max > row.entry.min ? `-${row.entry.max}` : "",
         percent: row.percent.toFixed(2),
-        enchant: row.entry.enchant && row.entry.enchant.length > 0 ? t(viewer, "case.odds.enchant") : "",
+        enchant: row.entry.enchant && row.entry.enchant.length > 0 ? t(view2, "case.odds.enchant") : "",
       }),
     );
   }
   return lines;
 };
 
-const roll = (pool: CaseEntry[]): CaseEntry | undefined => {
-  const total = poolWeight(pool);
+const roll = (pool: ce5[]): ce5 | undefined => {
+  const total = pw2(pool);
   if (total <= 0) return undefined;
-  let ticket = Math.random() * total;
+  let tick2 = Math.random() * total;
   for (const entry of pool) {
-    ticket -= weightOf(entry);
-    if (ticket > 0) continue;
+    tick2 -= wo2(entry);
+    if (tick2 > 0) continue;
     return entry;
   }
   return pool[pool.length - 1];
 };
 
-const buildItem = (entry: CaseEntry): ItemStack | undefined => {
+const bi4 = (entry: ce5): ItemStack | undefined => {
   const amount = entry.max > entry.min ? entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1)) : entry.min;
-  const data: SerializedItem = { typeId: entry.item, amount };
+  const data: si2 = { typeId: entry.item, amount };
   if (entry.enchant && entry.enchant.length > 0) data.enchant = entry.enchant;
-  return deserializeItem(data);
+  return di(data);
 };
 
 const give = (player: Player, stack: ItemStack): void => {
@@ -108,8 +108,8 @@ const give = (player: Player, stack: ItemStack): void => {
       player.dimension.spawnItem(stack, player.location);
       return;
     }
-    const leftover = container.addItem(stack);
-    if (leftover) player.dimension.spawnItem(leftover, player.location);
+    const left3 = container.addItem(stack);
+    if (left3) player.dimension.spawnItem(left3, player.location);
   } catch (error) {
     log.error("cases", `выдача ${stack.typeId}: ${String(error)}`);
     try {
@@ -120,70 +120,70 @@ const give = (player: Player, stack: ItemStack): void => {
   }
 };
 
-const pushLog = (entry: CaseLogEntry): void => {
+const pl4 = (entry: cle): void => {
   caseLog.push(entry);
-  if (caseLog.length > CASE_ECONOMY.maxLogEntries) caseLog = caseLog.slice(-CASE_ECONOMY.maxLogEntries);
+  if (caseLog.length > ce2.maxLogEntries) caseLog = caseLog.slice(-ce2.maxLogEntries);
   dirty = true;
 };
 
-const bump = (table: Record<string, number>, key: string): void => {
-  table[key] = (table[key] ?? 0) + 1;
+const bump = (tabl2: Record<string, number>, key: string): void => {
+  tabl2[key] = (tabl2[key] ?? 0) + 1;
 };
 
-const persist = (force = false): void => {
+const pers = (force = false): void => {
   if (!dirty && !force) return;
-  saveWorldJson(META_KEYS.caseLog, caseLog);
-  saveWorldJson(META_KEYS.caseStats, stats);
+  swj(mk2.caseLog, caseLog);
+  swj(mk2.caseStats, stat3);
   dirty = false;
 };
 
-export const loadCases = (): void => {
-  const storedLog = loadWorldJson<CaseLogEntry[] | undefined>(META_KEYS.caseLog, undefined);
-  if (Array.isArray(storedLog)) {
-    caseLog = storedLog.filter((row): row is CaseLogEntry => !!row && typeof row.item === "string" && typeof row.t === "number");
+export const lc3 = (): void => {
+  const sl = lwj<cle[] | undefined>(mk2.caseLog, undefined);
+  if (Array.isArray(sl)) {
+    caseLog = sl.filter((row): row is cle => !!row && typeof row.item === "string" && typeof row.t === "number");
   }
-  const storedStats = loadWorldJson<CaseStats | undefined>(META_KEYS.caseStats, undefined);
-  if (storedStats && typeof storedStats === "object") {
-    stats = {
-      pulls: Number(storedStats.pulls) || 0,
-      byCase: storedStats.byCase ?? {},
-      byRarity: storedStats.byRarity ?? {},
-      byItem: storedStats.byItem ?? {},
+  const ss8 = lwj<cs10 | undefined>(mk2.caseStats, undefined);
+  if (ss8 && typeof ss8 === "object") {
+    stat3 = {
+      pulls: Number(ss8.pulls) || 0,
+      byCase: ss8.byCase ?? {},
+      byRarity: ss8.byRarity ?? {},
+      byItem: ss8.byItem ?? {},
     };
   }
 };
 
-export const canOpen = (player: Player, caseId: CaseId, count: number, useKeys: boolean): OpenResult => {
-  const pulls = clamp(Math.floor(count), 1, RANDOM_LIMIT);
-  if (!(caseId in CASES)) return { ok: false, key: "case.unknown" };
-  const price = casePrice(caseId);
+export const co5 = (player: Player, caseId: ci7, count: number, uk: boolean): or4 => {
+  const pulls = clam2(Math.floor(count), 1, rl2);
+  if (!(caseId in case2)) return { ok: false, key: "case.unknown" };
+  const price = cp4(caseId);
   const meta = metaOf(player);
-  if (useKeys) {
+  if (uk) {
     const need = price.keys * pulls;
     if (need <= 0) return { ok: false, key: "case.keys.notNeeded" };
     if (meta.caseKeys < need) return { ok: false, key: "case.keys.missing", params: { need, have: meta.caseKeys } };
     return { ok: true, key: "case.ready", params: { count: pulls, price: 0, keys: need } };
   }
-  const discount = pulls >= 5 ? (100 - CASE_ECONOMY.fivePullDiscountPercent) / 100 : 1;
-  const total = Math.round(price.coins * pulls * discount);
+  const disc = pulls >= 5 ? (100 - ce2.fivePullDiscountPercent) / 100 : 1;
+  const total = Math.round(price.coins * pulls * disc);
   if (total <= 0) return { ok: false, key: "case.free.only" };
   if (meta.coins < total) return { ok: false, key: "eco.balance.low", params: { need: total, have: meta.coins } };
   return { ok: true, key: "case.ready", params: { count: pulls, price: total, keys: 0 } };
 };
 
-export const openCase = (player: Player, caseId: CaseId, count: number, useKeys: boolean): OpenResult => {
-  const pulls = clamp(Math.floor(count), 1, RANDOM_LIMIT);
-  const check = canOpen(player, caseId, pulls, useKeys);
-  if (!check.ok) return check;
+export const oc6 = (player: Player, caseId: ci7, count: number, uk: boolean): or4 => {
+  const pulls = clam2(Math.floor(count), 1, rl2);
+  const chec = co5(player, caseId, pulls, uk);
+  if (!chec.ok) return chec;
   const meta = metaOf(player);
-  const price = casePrice(caseId);
+  const price = cp4(caseId);
   let paid = 0;
-  if (useKeys) {
+  if (uk) {
     const need = price.keys * pulls;
-    if (need > 0 && !payKeys(player, need)) return { ok: false, key: "case.keys.missing", params: { need, have: meta.caseKeys } };
+    if (need > 0 && !pk(player, need)) return { ok: false, key: "case.keys.missing", params: { need, have: meta.caseKeys } };
   } else {
-    const discount = pulls >= 5 ? (100 - CASE_ECONOMY.fivePullDiscountPercent) / 100 : 1;
-    paid = Math.round(price.coins * pulls * discount);
+    const disc = pulls >= 5 ? (100 - ce2.fivePullDiscountPercent) / 100 : 1;
+    paid = Math.round(price.coins * pulls * disc);
     if (paid > 0) {
       const burned = burn(player, paid, `case ${caseId} x${pulls}`);
       if (!burned.ok) return { ok: false, key: burned.key, params: burned.params };
@@ -191,23 +191,23 @@ export const openCase = (player: Player, caseId: CaseId, count: number, useKeys:
   }
   const lines: string[] = [];
   for (let index = 0; index < pulls; index += 1) {
-    const pityActive = meta.pity + 1 >= CASE_ECONOMY.pityPulls;
-    const pool = CASES[caseId].pool;
-    const filtered = pityActive ? pool.filter((entry) => entry.rarity === "legendary") : pool;
-    const entry = roll(filtered.length > 0 ? filtered : pool);
+    const pa = meta.pity + 1 >= ce2.pityPulls;
+    const pool = case2[caseId].pool;
+    const filt = pa ? pool.filter((entry) => entry.rarity === "legendary") : pool;
+    const entry = roll(filt.length > 0 ? filt : pool);
     if (!entry) continue;
     meta.pity = entry.rarity === "legendary" ? 0 : meta.pity + 1;
-    const stack = buildItem(entry);
+    const stack = bi4(entry);
     if (!stack) continue;
-    for (let roll2 = 0; roll2 < Math.max(1, CASES[caseId].rolls); roll2 += 1) {
-      give(player, roll2 === 0 ? stack : stack.clone());
+    for (let r2 = 0; r2 < Math.max(1, case2[caseId].rolls); r2 += 1) {
+      give(player, r2 === 0 ? stack : stack.clone());
     }
     meta.casePulls += 1;
-    stats.pulls += 1;
-    bump(stats.byCase, caseId);
-    bump(stats.byRarity, entry.rarity);
-    bump(stats.byItem, entry.item);
-    pushLog({
+    stat3.pulls += 1;
+    bump(stat3.byCase, caseId);
+    bump(stat3.byRarity, entry.rarity);
+    bump(stat3.byItem, entry.item);
+    pl4({
       t: Date.now(),
       player: player.name,
       caseId,
@@ -215,30 +215,30 @@ export const openCase = (player: Player, caseId: CaseId, count: number, useKeys:
       amount: stack.amount,
       rarity: entry.rarity,
       paid: Math.round(paid / pulls),
-      pity: pityActive,
+      pity: pa,
     });
-    lines.push(`${pityActive ? "§6[гарант] " : ""}${RARITY_COLOR[entry.rarity]}${entry.item.replace("minecraft:", "")} x${stack.amount}`);
+    lines.push(`${pa ? "§6[гарант] " : ""}${rc4[entry.rarity]}${entry.item.replace("minecraft:", "")} x${stack.amount}`);
     if (entry.rarity === "legendary") {
-      broadcast(t(player, "case.legendary", { player: player.name, item: entry.item.replace("minecraft:", ""), case: CASES[caseId].label }));
+      broa(t(player, "case.legendary", { player: player.name, item: entry.item.replace("minecraft:", ""), case: case2[caseId].label }));
     }
   }
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  persist(true);
-  audit("cases", "open", player.name, `${caseId} x${pulls} за ${useKeys ? `${price.keys * pulls} ключей` : `${paid} монет`}`);
+  md3(player.id);
+  pers(true);
+  audit("cases", "open", player.name, `${caseId} x${pulls} за ${uk ? `${price.keys * pulls} ключей` : `${paid} монет`}`);
   return { ok: true, key: "case.result", params: { count: pulls, paid: paid > 0 ? paid : price.keys * pulls }, lines };
 };
 
-export const caseLogFor = (playerName: string, count: number): string[] => {
+export const clf = (playerName: string, count: number): string[] => {
   const rows = caseLog.filter((row) => row.player === playerName).slice(-count);
   if (rows.length === 0) return ["выпадений нет"];
   return rows.map((row) => {
     const time = new Date(row.t).toISOString().slice(0, 16).replace("T", " ");
-    return `${time} ${row.caseId}: ${RARITY_COLOR[row.rarity]}${row.item.replace("minecraft:", "")} x${row.amount}${row.pity ? " [гарант]" : ""} — ${row.paid}`;
+    return `${time} ${row.caseId}: ${rc4[row.rarity]}${row.item.replace("minecraft:", "")} x${row.amount}${row.pity ? " [гарант]" : ""} — ${row.paid}`;
   });
 };
 
-export const recentCaseLog = (count: number): string[] => {
+export const rcl = (count: number): string[] => {
   const rows = caseLog.slice(-count);
   if (rows.length === 0) return ["журнал кейсов пуст"];
   return rows.map((row) => {
@@ -247,15 +247,15 @@ export const recentCaseLog = (count: number): string[] => {
   });
 };
 
-export const caseStatsLines = (): string[] => {
-  const lines = [`всего вскрытий: ${stats.pulls}`];
-  for (const [rarity, value] of Object.entries(stats.byRarity)) {
-    const percent = stats.pulls > 0 ? (value / stats.pulls) * 100 : 0;
+export const csl = (): string[] => {
+  const lines = [`всего вскрытий: ${stat3.pulls}`];
+  for (const [rarity, value] of Object.entries(stat3.byRarity)) {
+    const percent = stat3.pulls > 0 ? (value / stat3.pulls) * 100 : 0;
     lines.push(`${rarity}: ${value} (${percent.toFixed(2)}%)`);
   }
-  const top = Object.entries(stats.byItem)
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, CASE_ECONOMY.maxStatsEntries);
+  const top = Object.entries(stat3.byItem)
+    .sort((left, righ) => righ[1] - left[1])
+    .slice(0, ce2.maxStatsEntries);
   if (top.length > 0) {
     lines.push("топ предметов:");
     for (const [item, value] of top.slice(0, 10)) lines.push(`  ${item.replace("minecraft:", "")}: ${value}`);
@@ -263,26 +263,21 @@ export const caseStatsLines = (): string[] => {
   return lines;
 };
 
-/**
- * Живой глобальный счётчик вскрытий. Строки `caseStatsLines()` для этого не годятся: их
- * нельзя сравнить с кошельками без разбора текста, а сохранённый JSON отстаёт на такт
- * автосейва — тест мерил бы задержку записи, а не согласованность счётчиков.
- */
 export const caseStats = (): { pulls: number; byRarity: Record<string, number> } => ({
-  pulls: stats.pulls,
-  byRarity: { ...stats.byRarity },
+  pulls: stat3.pulls,
+  byRarity: { ...stat3.byRarity },
 });
 
-export const pityOf = (player: Player): { value: number; need: number } => ({
+export const po5 = (player: Player): { value: number; need: number } => ({
   value: metaOf(player).pity,
-  need: CASE_ECONOMY.pityPulls,
+  need: ce2.pityPulls,
 });
 
-export const flushCases = (): void => {
-  persist();
+export const fc5 = (): void => {
+  pers();
 };
 
-const broadcast = (text: string): void => {
+const broa = (text: string): void => {
   for (const player of world.getAllPlayers()) {
     try {
       player.sendMessage(text);

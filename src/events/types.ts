@@ -1,6 +1,6 @@
 import { Entity, Player, Vector3 } from "@minecraft/server";
 
-export type EventId =
+export type ei5 =
   | "airdrop"
   | "bloodmoon"
   | "koth"
@@ -9,60 +9,60 @@ export type EventId =
   | "bountyhunt"
   | "lifesteal";
 
-export type FinishReason = "timeout" | "manual" | "recover" | "empty" | "completed" | "crash";
+export type fr2 = "timeout" | "manual" | "recover" | "empty" | "completed" | "crash";
 
-export interface ActiveEvent {
-  id: EventId;
+export interface ae2 {
+  id: ei5;
   startedAt: number;
   endsAt: number;
   manual: boolean;
   data: Record<string, unknown>;
 }
 
-export interface EventHandler {
-  id: EventId;
+export interface eh {
+  id: ei5;
   minPlayers: number;
   defaultDurationMs: number;
-  start(active: ActiveEvent): void;
-  resume?(active: ActiveEvent): void;
-  tick(active: ActiveEvent, now: number): void;
-  finish(active: ActiveEvent, reason: FinishReason): void;
-  onPlayerKill?(active: ActiveEvent, killer: Player, victim: Player): void;
-  onEntityDie?(active: ActiveEvent, entity: Entity, killer: Player | undefined): void;
-  onEntityHurt?(active: ActiveEvent, entity: Entity, attacker: Player, damage: number): void;
-  onPlayerBreakBlock?(active: ActiveEvent, player: Player, blockTypeId: string, location: Vector3): void;
+  start(active: ae2): void;
+  resume?(active: ae2): void;
+  tick(active: ae2, now: number): void;
+  finish(active: ae2, reason: fr2): void;
+  onPlayerKill?(active: ae2, killer: Player, victim: Player): void;
+  onEntityDie?(active: ae2, entity: Entity, killer: Player | undefined): void;
+  onEntityHurt?(active: ae2, entity: Entity, atta: Player, damage: number): void;
+  onPlayerBreakBlock?(active: ae2, player: Player, bti: string, location: Vector3): void;
 }
 
-export interface PendingReward {
+export interface pr3 {
   playerId: string;
   playerName: string;
-  event: EventId;
+  event: ei5;
   reason: string;
   at: number;
 }
 
-export interface PersistentEvents {
-  history: EventId[];
+export interface pe {
+  history: ei5[];
   nextAt: number;
-  planned: EventId;
+  planned: ei5;
   postponed: number;
-  active?: ActiveEvent;
+  active?: ae2;
   announced5: number;
   announced1: number;
   emptySince: number;
   lastFinishedAt: number;
-  pending: PendingReward[];
+  pending: pr3[];
 }
 
-export interface LootEntry {
+export interface le2 {
   item: string;
   min: number;
   max: number;
   weight: number;
 }
 
-export interface LootTable {
+export interface lt2 {
   guaranteed: { item: string; amount: number }[];
   rolls: number;
-  pool: LootEntry[];
+  pool: le2[];
 }

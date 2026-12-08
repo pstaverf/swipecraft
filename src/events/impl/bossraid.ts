@@ -1,39 +1,39 @@
 import { Entity, Dimension, Player, Vector3, world } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { distance3d } from "../../kernel/util";
+import { d3 } from "../../kernel/util";
 import {
-  announce,
-  grantLoot,
-  mapData,
-  markAwarded,
-  numData,
-  pickRandom,
-  randomPlayer,
-  soundAll,
-  strData,
-  titleAll,
+  anno2,
+  gl3,
+  md4,
+  ma,
+  nd2,
+  pr5,
+  rp4,
+  sa2,
+  sd5,
+  ta,
 } from "../api";
-import { EVENTS } from "../config";
-import { queuePendingById } from "../pending";
-import type { ActiveEvent, EventHandler, FinishReason } from "../types";
+import { even } from "../config";
+import { qpbi } from "../pending";
+import type { ae2, eh, fr2 } from "../types";
 
-const CONFIG = EVENTS.bossraid;
+const conf3 = even.bossraid;
 const TAG = "sw:boss";
 
-type BossKind = "custom" | "fallback" | "none";
+type bk = "custom" | "fallback" | "none";
 
-const findBoss = (dimensionId: string, center: Vector3): Entity | undefined => {
+const fb3 = (dimensionId: string, cent2: Vector3): Entity | undefined => {
   try {
     const dimension = world.getDimension(dimensionId);
-    const entities = dimension.getEntities({ tags: [TAG], location: center, maxDistance: CONFIG.searchRadius });
+    const entities = dimension.getEntities({ tags: [TAG], location: cent2, maxDistance: conf3.searchRadius });
     if (entities.length === 0) return undefined;
     let best = entities[0];
-    let bestDistance = distance3d(best.location, center);
+    let bd = d3(best.location, cent2);
     for (const entity of entities) {
-      const current = distance3d(entity.location, center);
-      if (current < bestDistance) {
+      const curr2 = d3(entity.location, cent2);
+      if (curr2 < bd) {
         best = entity;
-        bestDistance = current;
+        bd = curr2;
       }
     }
     return best;
@@ -43,7 +43,7 @@ const findBoss = (dimensionId: string, center: Vector3): Entity | undefined => {
   }
 };
 
-const fireBossEvent = (dimension: Dimension, event: string): boolean => {
+const fbe = (dimension: Dimension, event: string): boolean => {
   try {
     return dimension.runCommand(`event entity @e[tag=${TAG},limit=4] ${event}`).successCount > 0;
   } catch (error) {
@@ -52,19 +52,19 @@ const fireBossEvent = (dimension: Dimension, event: string): boolean => {
   }
 };
 
-const spawnBoss = (dimension: Dimension, spot: Vector3): { entity: Entity; kind: BossKind } | undefined => {
+const sb5 = (dimension: Dimension, spot: Vector3): { entity: Entity; kind: bk } | undefined => {
   try {
-    const entity = dimension.spawnEntity(CONFIG.entityId, spot);
+    const entity = dimension.spawnEntity(conf3.entityId, spot);
     entity.addTag(TAG);
     return { entity, kind: "custom" };
   } catch (error) {
     log.warn("events:boss", `кастомный босс недоступен: ${String(error)}`);
   }
   try {
-    const entity = dimension.spawnEntity(CONFIG.fallbackEntityId, spot);
+    const entity = dimension.spawnEntity(conf3.fallbackEntityId, spot);
     entity.addTag(TAG);
-    const seconds = Math.round(CONFIG.durationMs / 1000);
-    entity.addEffect("health_boost", seconds, { amplifier: CONFIG.healthBoostAmplifier, showParticles: false });
+    const seconds = Math.round(conf3.durationMs / 1000);
+    entity.addEffect("health_boost", seconds, { amplifier: conf3.healthBoostAmplifier, showParticles: false });
     entity.addEffect("resistance", seconds, { amplifier: 2, showParticles: false });
     return { entity, kind: "fallback" };
   } catch (error) {
@@ -73,44 +73,44 @@ const spawnBoss = (dimension: Dimension, spot: Vector3): { entity: Entity; kind:
   }
 };
 
-const applyBossName = (entity: Entity, kind: BossKind): void => {
+const abn = (entity: Entity, kind: bk): void => {
   try {
-    entity.nameTag = kind === "custom" ? CONFIG.nameTag : `${CONFIG.nameTag} (§8${kind}§r)`;
+    entity.nameTag = kind === "custom" ? conf3.nameTag : `${conf3.nameTag} (§8${kind}§r)`;
   } catch (error) {
     log.debug("events:boss", `имя: ${String(error)}`);
   }
 };
 
-const spawnMinions = (boss: Entity): void => {
-  for (let index = 0; index < CONFIG.minionCount; index += 1) {
-    const angle = (Math.PI * 2 * index) / CONFIG.minionCount;
+const sm2 = (boss: Entity): void => {
+  for (let index = 0; index < conf3.minionCount; index += 1) {
+    const angl = (Math.PI * 2 * index) / conf3.minionCount;
     try {
-      const minion = boss.dimension.spawnEntity(pickRandom(CONFIG.minions), {
-        x: boss.location.x + Math.cos(angle) * 4,
+      const mini = boss.dimension.spawnEntity(pr5(conf3.minions), {
+        x: boss.location.x + Math.cos(angl) * 4,
         y: boss.location.y + 1,
-        z: boss.location.z + Math.sin(angle) * 4,
+        z: boss.location.z + Math.sin(angl) * 4,
       });
-      minion.addEffect("speed", 600, { amplifier: 1, showParticles: false });
+      mini.addEffect("speed", 600, { amplifier: 1, showParticles: false });
     } catch (error) {
       log.error("events:boss", `миньон: ${String(error)}`);
     }
   }
 };
 
-const healthRatio = (boss: Entity): number => {
+const hr = (boss: Entity): number => {
   try {
-    const health = boss.getComponent("minecraft:health");
-    if (!health || health.effectiveMax <= 0) return 0;
-    return Math.max(0, Math.min(1, health.currentValue / health.effectiveMax));
+    const heal2 = boss.getComponent("minecraft:health");
+    if (!heal2 || heal2.effectiveMax <= 0) return 0;
+    return Math.max(0, Math.min(1, heal2.currentValue / heal2.effectiveMax));
   } catch {
     return 0;
   }
 };
 
-const bossParticle = (boss: Entity): void => {
+const bp3 = (boss: Entity): void => {
   const spot = { x: boss.location.x, y: boss.location.y + 1.2, z: boss.location.z };
   try {
-    boss.dimension.spawnParticle(CONFIG.particle, spot);
+    boss.dimension.spawnParticle(conf3.particle, spot);
   } catch {
     try {
       boss.dimension.spawnParticle("minecraft:endrod", spot);
@@ -120,53 +120,53 @@ const bossParticle = (boss: Entity): void => {
   }
 };
 
-const rewardByDamage = (active: ActiveEvent, reason: string): void => {
-  const damage = mapData<number>(active, "damage");
-  const participation = mapData<number>(active, "participation");
-  const names = mapData<string>(active, "names");
+const rbd = (active: ae2, reason: string): void => {
+  const damage = md4<number>(active, "damage");
+  const participation = md4<number>(active, "participation");
+  const names = md4<string>(active, "names");
   const total = Object.values(damage).reduce((sum, value) => sum + value, 0);
   if (total <= 0) return;
   const rows = Object.entries(damage)
     .map(([playerId, value]) => ({ playerId, share: value / total }))
-    .filter((row) => row.share >= CONFIG.minDamageShare)
-    .sort((left, right) => right.share - left.share);
+    .filter((row) => row.share >= conf3.minDamageShare)
+    .sort((left, righ) => righ.share - left.share);
 
   for (const row of rows) {
-    if ((participation[row.playerId] ?? 0) < CONFIG.minParticipationSeconds) continue;
-    const player = world.getAllPlayers().find((candidate) => candidate.id === row.playerId);
+    if ((participation[row.playerId] ?? 0) < conf3.minParticipationSeconds) continue;
+    const player = world.getAllPlayers().find((cand3) => cand3.id === row.playerId);
     if (!player) {
-      if (!markAwarded(active, row.playerId)) {
-        queuePendingById(row.playerId, names[row.playerId] ?? row.playerId, "bossraid", `${reason} share=${Math.round(row.share * 100)}%`);
+      if (!ma(active, row.playerId)) {
+        qpbi(row.playerId, names[row.playerId] ?? row.playerId, "bossraid", `${reason} share=${Math.round(row.share * 100)}%`);
       }
       continue;
     }
-    const granted = grantLoot(active, player, CONFIG.loot, `${reason} share=${(row.share * 100).toFixed(0)}%`);
-    if (granted) announce("ev.boss.reward", { player: player.name, share: Math.round(row.share * 100) });
+    const granted = gl3(active, player, conf3.loot, `${reason} share=${(row.share * 100).toFixed(0)}%`);
+    if (granted) anno2("ev.boss.reward", { player: player.name, share: Math.round(row.share * 100) });
   }
 };
 
-const locateBossSpot = (active: ActiveEvent): Vector3 => ({
-  x: numData(active, "x"),
-  y: numData(active, "y"),
-  z: numData(active, "z"),
+const lbs = (active: ae2): Vector3 => ({
+  x: nd2(active, "x"),
+  y: nd2(active, "y"),
+  z: nd2(active, "z"),
 });
 
-export const bossraidEvent: EventHandler = {
+export const be3: eh = {
   id: "bossraid",
-  minPlayers: CONFIG.minPlayers,
-  defaultDurationMs: CONFIG.durationMs,
+  minPlayers: conf3.minPlayers,
+  defaultDurationMs: conf3.durationMs,
 
-  start(active: ActiveEvent): void {
-    const anchor = randomPlayer();
+  start(active: ae2): void {
+    const anchor = rp4();
     const base = anchor?.location ?? { x: 0, y: 80, z: 0 };
     const dimension = anchor?.dimension ?? world.getDimension("overworld");
-    const angle = Math.random() * Math.PI * 2;
+    const angl = Math.random() * Math.PI * 2;
     const spot = {
-      x: base.x + Math.cos(angle) * CONFIG.spawnRadius,
+      x: base.x + Math.cos(angl) * conf3.spawnRadius,
       y: base.y + 1,
-      z: base.z + Math.sin(angle) * CONFIG.spawnRadius,
+      z: base.z + Math.sin(angl) * conf3.spawnRadius,
     };
-    const spawned = spawnBoss(dimension, spot);
+    const spawned = sb5(dimension, spot);
     active.data.bossId = spawned?.entity.id ?? "";
         active.data.dimensionId = dimension.id;
     active.data.damage = {};
@@ -177,100 +177,100 @@ export const bossraidEvent: EventHandler = {
     active.data.y = spot.y;
     active.data.z = spot.z;
     if (spawned) {
-      applyBossName(spawned.entity, spawned.kind);
-      const health = spawned.entity.getComponent("minecraft:health");
-      announce("ev.boss.coords", {
+      abn(spawned.entity, spawned.kind);
+      const heal2 = spawned.entity.getComponent("minecraft:health");
+      anno2("ev.boss.coords", {
         x: Math.round(spot.x),
         y: Math.round(spot.y),
         z: Math.round(spot.z),
-        hp: health ? Math.round(health.effectiveMax) : "320",
+        hp: heal2 ? Math.round(heal2.effectiveMax) : "320",
         kind: spawned.kind,
       });
     } else {
-      announce("ev.boss.failed", {});
+      anno2("ev.boss.failed", {});
     }
-    titleAll("ev.boss.title", undefined, "ev.boss.subtitle");
-    soundAll(CONFIG.soundSpawn, 0.6);
+    ta("ev.boss.title", undefined, "ev.boss.subtitle");
+    sa2(conf3.soundSpawn, 0.6);
   },
 
-  resume(active: ActiveEvent): void {
-    const dimensionId = strData(active, "dimensionId") || "overworld";
-    const bossId = strData(active, "bossId");
-    const known = bossId ? world.getEntity(bossId) : undefined;
-    if (known) return;
-    const found = findBoss(dimensionId, locateBossSpot(active));
-    if (!found) return;
-    active.data.bossId = found.id;
-    applyBossName(found, "custom");
-    announce("ev.boss.resume", {});
+  resume(active: ae2): void {
+    const dimensionId = sd5(active, "dimensionId") || "overworld";
+    const bossId = sd5(active, "bossId");
+    const know = bossId ? world.getEntity(bossId) : undefined;
+    if (know) return;
+    const foun2 = fb3(dimensionId, lbs(active));
+    if (!foun2) return;
+    active.data.bossId = foun2.id;
+    abn(foun2, "custom");
+    anno2("ev.boss.resume", {});
   },
 
-  tick(active: ActiveEvent, now: number): void {
-    const bossId = strData(active, "bossId");
+  tick(active: ae2, now: number): void {
+    const bossId = sd5(active, "bossId");
     if (!bossId) return;
     const boss = world.getEntity(bossId);
     if (!boss) {
-      if (numData(active, "reported", 0) === 0) {
+      if (nd2(active, "reported", 0) === 0) {
         active.data.reported = 1;
-        announce("ev.boss.lost", {});
-        rewardByDamage(active, "lost");
+        anno2("ev.boss.lost", {});
+        rbd(active, "lost");
       }
       return;
     }
 
-    const participation = mapData<number>(active, "participation");
-    const names = mapData<string>(active, "names");
+    const participation = md4<number>(active, "participation");
+    const names = md4<string>(active, "names");
     for (const player of world.getAllPlayers()) {
       names[player.id] = player.name;
       if (player.dimension.id !== boss.dimension.id) continue;
-      if (distance3d(player.location, boss.location) <= CONFIG.nearRadius) {
+      if (d3(player.location, boss.location) <= conf3.nearRadius) {
         participation[player.id] = (participation[player.id] ?? 0) + 1;
       }
     }
 
-    const ratio = healthRatio(boss);
-    const phase = numData(active, "phase");
-    const thresholds = CONFIG.phaseThresholds;
-    if (phase < thresholds.length && ratio <= thresholds[phase]) {
+    const rati = hr(boss);
+    const phase = nd2(active, "phase");
+    const thre = conf3.phaseThresholds;
+    if (phase < thre.length && rati <= thre[phase]) {
       active.data.phase = phase + 1;
-      const event = CONFIG.phaseEvents[phase];
-      const applied = event ? fireBossEvent(boss.dimension, event) : false;
-      spawnMinions(boss);
+      const event = conf3.phaseEvents[phase];
+      const appl = event ? fbe(boss.dimension, event) : false;
+      sm2(boss);
       boss.addEffect("strength", 900, { amplifier: phase + 1, showParticles: false });
       boss.addEffect("speed", 900, { amplifier: phase, showParticles: false });
-      announce("ev.boss.phase", { phase: phase + 2, percent: Math.round(ratio * 100), mode: applied ? "entity" : "effects" });
-      soundAll(CONFIG.soundPhase, 1);
+      anno2("ev.boss.phase", { phase: phase + 2, percent: Math.round(rati * 100), mode: appl ? "entity" : "effects" });
+      sa2(conf3.soundPhase, 1);
       return;
     }
 
-    if (now - numData(active, "lastPulseAt") > CONFIG.particleEveryMs) {
+    if (now - nd2(active, "lastPulseAt") > conf3.particleEveryMs) {
       active.data.lastPulseAt = now;
-      bossParticle(boss);
+      bp3(boss);
     }
 
-    if (now - numData(active, "lastAnnounceAt") > CONFIG.announceEveryMs) {
+    if (now - nd2(active, "lastAnnounceAt") > conf3.announceEveryMs) {
       active.data.lastAnnounceAt = now;
-      announce("ev.boss.live", { percent: Math.round(ratio * 100), x: Math.round(boss.location.x), z: Math.round(boss.location.z) });
+      anno2("ev.boss.live", { percent: Math.round(rati * 100), x: Math.round(boss.location.x), z: Math.round(boss.location.z) });
     }
   },
 
-  onEntityHurt(active: ActiveEvent, entity: Entity, attacker: Player, damage: number): void {
-    if (entity.id !== strData(active, "bossId")) return;
-    const damageMap = mapData<number>(active, "damage");
-    damageMap[attacker.id] = (damageMap[attacker.id] ?? 0) + Math.max(0, damage);
+  onEntityHurt(active: ae2, entity: Entity, atta: Player, damage: number): void {
+    if (entity.id !== sd5(active, "bossId")) return;
+    const dm = md4<number>(active, "damage");
+    dm[atta.id] = (dm[atta.id] ?? 0) + Math.max(0, damage);
   },
 
-  onEntityDie(active: ActiveEvent, entity: Entity, killer: Player | undefined): void {
-    if (entity.id !== strData(active, "bossId")) return;
-    titleAll("ev.boss.defeated", undefined);
-    soundAll(CONFIG.soundKill, 0.9);
-    if (killer) announce("ev.boss.killer", { player: killer.name });
-    rewardByDamage(active, "defeated");
+  onEntityDie(active: ae2, entity: Entity, killer: Player | undefined): void {
+    if (entity.id !== sd5(active, "bossId")) return;
+    ta("ev.boss.defeated", undefined);
+    sa2(conf3.soundKill, 0.9);
+    if (killer) anno2("ev.boss.killer", { player: killer.name });
+    rbd(active, "defeated");
     active.data.bossId = "";
   },
 
-  finish(active: ActiveEvent, reason: FinishReason): void {
-    const bossId = strData(active, "bossId");
+  finish(active: ae2, reason: fr2): void {
+    const bossId = sd5(active, "bossId");
     if (bossId) {
       const boss = world.getEntity(bossId);
       if (boss) {
@@ -280,9 +280,9 @@ export const bossraidEvent: EventHandler = {
           log.error("events:boss", `удаление: ${String(error)}`);
         }
       }
-      rewardByDamage(active, reason === "manual" ? "cancelled" : "timeout");
+      rbd(active, reason === "manual" ? "cancelled" : "timeout");
     }
     active.data.bossId = "";
-    if (reason === "manual" || reason === "timeout") announce("ev.boss.end", {});
+    if (reason === "manual" || reason === "timeout") anno2("ev.boss.end", {});
   },
 };

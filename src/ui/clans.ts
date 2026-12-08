@@ -1,184 +1,184 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { CURRENCY, CLANS } from "../meta/config";
-import type { ClanRole } from "../types/domain";
-import { sendPaged, busyNote, labelIndex, numOf, report } from "./common";
+import { curr, clan2 } from "../meta/config";
+import type { cr5 } from "../types/domain";
+import { sendPaged, bn, li, no, repo } from "./common";
 import {
-  acceptWar,
-  clanLeaderboard,
-  clanMembers,
-  clanOf,
-  clanStatus,
-  createClan,
-  declareWar,
-  depositBank,
-  disbandClan,
-  invitesFor,
-  invitePlayer,
-  joinClan,
-  kickMember,
-  leaveClan,
-  setBoard,
-  setHome,
-  setRole,
-  teleportHome,
-  warInfo,
-  withdrawBank,
+  aw,
+  cl,
+  cm,
+  co8,
+  cs8,
+  cc9,
+  dw,
+  db2,
+  dc3,
+  if2,
+  ip2,
+  jc,
+  km,
+  lc2,
+  sb6,
+  sh3,
+  sr9,
+  th,
+  wi,
+  wb2,
 } from "../meta/clans";
 import { getTunables } from "../meta/economy";
-import { openMenu } from "./menu";
+import { om4 } from "./menu";
 
-const money = (player: Player, amount: number): string => `${amount} ${CURRENCY.symbol}`;
+const mone = (player: Player, amount: number): string => `${amount} ${curr.symbol}`;
 
-const openCreate = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:create", async () => {
+const oc4 = async (player: Player): Promise<void> => {
+  await sra("ui:clan:create", async () => {
     const form = new ModalFormData()
-      .title(`${t(player, "ui.clan.create")} · ${money(player, CLANS.createCost)}`)
+      .title(`${t(player, "ui.clan.create")} · ${mone(player, clan2.createCost)}`)
       .textField(`${t(player, "clan.name.invalid")}`, "Night_Watch", { defaultValue: "" })
       .textField(`${t(player, "clan.tag.invalid")}`, "NWT", { defaultValue: "" })
       .submitButton(t(player, "ui.confirm"));
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    report(player, createClan(player, String(response.formValues[0] ?? ""), String(response.formValues[1] ?? ""), CLANS.createCost));
+    repo(player, cc9(player, String(response.formValues[0] ?? ""), String(response.formValues[1] ?? ""), clan2.createCost));
   });
 };
 
-const openMemberActions = async (player: Player, targetName: string): Promise<void> => {
-  await safeRunAsync("ui:clan:member", async () => {
-    const actions = ["officer", "member", "kick", "back"];
+const oma = async (player: Player, targetName: string): Promise<void> => {
+  await sra("ui:clan:member", async () => {
+    const acti = ["officer", "member", "kick", "back"];
     const form = new ActionFormData()
       .title(targetName)
-      .body(clanMembers(player).join("\n").slice(0, 1200))
+      .body(cm(player).join("\n").slice(0, 1200))
       .button(t(player, "ui.clan.role.officer"))
       .button(t(player, "ui.clan.role.member"))
       .button(t(player, "ui.clan.kick"))
       .button(t(player, "ui.clan"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "officer":
-        report(player, setRole(player, targetName, "officer" as ClanRole));
+        repo(player, sr9(player, targetName, "officer" as cr5));
         return;
       case "member":
-        report(player, setRole(player, targetName, "member" as ClanRole));
+        repo(player, sr9(player, targetName, "member" as cr5));
         return;
       case "kick":
-        report(player, kickMember(player, targetName));
+        repo(player, km(player, targetName));
         return;
       default:
-        await openMembers(player);
+        await om(player);
     }
   });
 };
 
-const openMembers = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:members", async () => {
-    const lines = clanMembers(player);
+const om = async (player: Player): Promise<void> => {
+  await sra("ui:clan:members", async () => {
+    const lines = cm(player);
     if (lines.length === 0) {
       player.sendMessage(t(player, "clan.notIn"));
       return;
     }
-    const doc = clanOf(player.id);
-    const names = doc ? doc.members.slice().sort((left, right) => right.points - left.points).map((member) => member.name) : [];
-    const actions = [...names, "back"];
+    const doc = co8(player.id);
+    const names = doc ? doc.members.slice().sort((left, righ) => righ.points - left.points).map((member) => member.name) : [];
+    const acti = [...names, "back"];
     const form = new ActionFormData().title(t(player, "ui.clan.members")).body(lines.join("\n").slice(0, 1800));
     for (const name of names) form.button(name);
     form.button(t(player, "ui.clan"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "back" || action === undefined) {
-      await openClan(player);
+      await oc7(player);
       return;
     }
-    await openMemberActions(player, action);
+    await oma(player, action);
   });
 };
 
-const openBank = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:bank", async () => {
-    const actions = ["deposit", "withdraw", "back"];
+const ob6 = async (player: Player): Promise<void> => {
+  await sra("ui:clan:bank", async () => {
+    const acti = ["deposit", "withdraw", "back"];
     const form = new ActionFormData()
       .title(t(player, "ui.clan.bank"))
-      .body(clanStatus(player).join("\n").slice(0, 1200))
+      .body(cs8(player).join("\n").slice(0, 1200))
       .button(t(player, "ui.clan.bank.deposit"))
       .button(t(player, "ui.clan.bank.withdraw"))
       .button(t(player, "ui.clan"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "back" || action === undefined) {
-      await openClan(player);
+      await oc7(player);
       return;
     }
-    const modal = new ModalFormData()
+    const moda = new ModalFormData()
       .title(action === "deposit" ? t(player, "ui.clan.bank.deposit") : t(player, "ui.clan.bank.withdraw"))
-      .textField(`${t(player, "ui.amount")} ${CURRENCY.symbol}`, "1000", { defaultValue: "1000" })
+      .textField(`${t(player, "ui.amount")} ${curr.symbol}`, "1000", { defaultValue: "1000" })
       .submitButton(t(player, "ui.confirm"));
-    const modalResponse = await modal.show(player);
-    if (modalResponse.canceled || !modalResponse.formValues) {
-      busyNote(player, modalResponse);
+    const mr = await moda.show(player);
+    if (mr.canceled || !mr.formValues) {
+      bn(player, mr);
       return;
     }
-    const amount = numOf(modalResponse.formValues[0], 0);
-    report(player, action === "deposit" ? depositBank(player, amount) : withdrawBank(player, amount));
+    const amount = no(mr.formValues[0], 0);
+    repo(player, action === "deposit" ? db2(player, amount) : wb2(player, amount));
   });
 };
 
-const openHome = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:home", async () => {
-    const actions = ["set", "tp", "back"];
+const oh = async (player: Player): Promise<void> => {
+  await sra("ui:clan:home", async () => {
+    const acti = ["set", "tp", "back"];
     const form = new ActionFormData()
       .title(t(player, "ui.clan.home"))
-      .body(clanStatus(player).join("\n").slice(0, 1200))
-      .button(`${t(player, "ui.clan.home.set")} · ${money(player, CLANS.homeCost)}`)
-      .button(`${t(player, "ui.clan.home.tp")} · ${money(player, CLANS.homeTeleportCost)}`)
+      .body(cs8(player).join("\n").slice(0, 1200))
+      .button(`${t(player, "ui.clan.home.set")} · ${mone(player, clan2.homeCost)}`)
+      .button(`${t(player, "ui.clan.home.tp")} · ${mone(player, clan2.homeTeleportCost)}`)
       .button(t(player, "ui.clan"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    const action = actions[response.selection];
+    const action = acti[response.selection];
     if (action === "set") {
-      report(player, setHome(player, CLANS.homeCost));
+      repo(player, sh3(player, clan2.homeCost));
       return;
     }
     if (action === "tp") {
-      report(player, teleportHome(player, CLANS.homeTeleportCost));
+      repo(player, th(player, clan2.homeTeleportCost));
       return;
     }
-    await openClan(player);
+    await oc7(player);
   });
 };
 
-const openWars = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:war", async () => {
-    const doc = clanOf(player.id);
+const ow3 = async (player: Player): Promise<void> => {
+  await sra("ui:clan:war", async () => {
+    const doc = co8(player.id);
     const pending = doc ? doc.wars.filter((war) => !war.matched && war.endsAt > Date.now()) : [];
-    const enemies = warInfo().filter((row) => row.id !== (doc ? doc.id : ""));
-    const enemyNames = enemies.map((row) => `${row.name} · ${row.members} ${t(player, "clan.war.members")}`);
-    const actions = ["declare", "accept", "board", "back"];
+    const enem = wi().filter((row) => row.id !== (doc ? doc.id : ""));
+    const en2 = enem.map((row) => `${row.name} · ${row.members} ${t(player, "clan.war.members")}`);
+    const acti = ["declare", "accept", "board", "back"];
     const form = new ActionFormData()
       .title(t(player, "ui.clan.war"))
       .body(
         [
-          clanStatus(player).join("\n"),
-          `${t(player, "ui.clan.war.range")}: ${money(player, CLANS.war.stakeMin)}…${money(player, CLANS.war.stakeMax)}, ${t(player, "ui.clan.war.minMembers")}: ${CLANS.war.minMembers}`,
+          cs8(player).join("\n"),
+          `${t(player, "ui.clan.war.range")}: ${mone(player, clan2.war.stakeMin)}…${mone(player, clan2.war.stakeMax)}, ${t(player, "ui.clan.war.minMembers")}: ${clan2.war.minMembers}`,
         ]
           .join("\n")
           .slice(0, 1600),
@@ -190,78 +190,78 @@ const openWars = async (player: Player): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "declare": {
-        if (enemyNames.length === 0) {
+        if (en2.length === 0) {
           player.sendMessage(t(player, "clan.enemyNotFound"));
           return;
         }
-        const modal = new ModalFormData()
+        const moda = new ModalFormData()
           .title(t(player, "ui.clan.war.declare"))
-          .dropdown(t(player, "ui.clan.war.enemy"), enemyNames, { defaultValueIndex: 0 })
-          .textField(`${t(player, "ui.clan.war.range")}: ${CLANS.war.stakeMin}…${CLANS.war.stakeMax}`, String(CLANS.war.stakeMin), {
-            defaultValue: String(CLANS.war.stakeMin),
+          .dropdown(t(player, "ui.clan.war.enemy"), en2, { defaultValueIndex: 0 })
+          .textField(`${t(player, "ui.clan.war.range")}: ${clan2.war.stakeMin}…${clan2.war.stakeMax}`, String(clan2.war.stakeMin), {
+            defaultValue: String(clan2.war.stakeMin),
           })
           .submitButton(t(player, "ui.confirm"));
-        const modalResponse = await modal.show(player);
-        if (modalResponse.canceled || !modalResponse.formValues) {
-          busyNote(player, modalResponse);
+        const mr = await moda.show(player);
+        if (mr.canceled || !mr.formValues) {
+          bn(player, mr);
           return;
         }
-        const chosen = enemies[labelIndex(enemyNames, modalResponse.formValues[0])];
-        if (!chosen) {
+        const chos = enem[li(en2, mr.formValues[0])];
+        if (!chos) {
           player.sendMessage(t(player, "ui.errInput"));
           return;
         }
-        report(player, declareWar(player, chosen.name, numOf(modalResponse.formValues[1], CLANS.war.stakeMin)));
+        repo(player, dw(player, chos.name, no(mr.formValues[1], clan2.war.stakeMin)));
         return;
       }
       case "accept": {
-        const first = pending[0];
-        if (!first) {
+        const firs = pending[0];
+        if (!firs) {
           player.sendMessage(t(player, "clan.warNotFound"));
           return;
         }
-        const enemy = warInfo().find((row) => row.id === first.clanId);
+        const enemy = wi().find((row) => row.id === firs.clanId);
         if (!enemy) {
           player.sendMessage(t(player, "clan.warNotFound"));
           return;
         }
-        report(player, acceptWar(player, enemy.name));
+        repo(player, aw(player, enemy.name));
         return;
       }
       case "board": {
-        await openBoard(player);
+        await ob5(player);
         return;
       }
       default:
-        await openClan(player);
+        await oc7(player);
     }
   });
 };
 
-const openBoard = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:board", async () => {
-    const doc = clanOf(player.id);
+const ob5 = async (player: Player): Promise<void> => {
+  await sra("ui:clan:board", async () => {
+    const doc = co8(player.id);
     const form = new ModalFormData()
       .title(t(player, "ui.clan.board"))
-      .textField(`${t(player, "ui.clan.board.limit")} · ${CLANS.boardChars}`, "gg wp", { defaultValue: doc?.board ?? "" })
+      .textField(`${t(player, "ui.clan.board.limit")} · ${clan2.boardChars}`, "gg wp", { defaultValue: doc?.board ?? "" })
       .submitButton(t(player, "ui.confirm"));
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    report(player, setBoard(player, String(response.formValues[0] ?? "")));
+    repo(player, sb6(player, String(response.formValues[0] ?? "")));
   });
 };
 
-const confirmDisband = async (player: Player): Promise<void> => {
-  const doc = clanOf(player.id);
-  const actions = ["yes", "no"];
+const cd2 = async (player: Player): Promise<void> => {
+  const doc = co8(player.id);
+  const acti = ["yes", "no"];
   const form = new ActionFormData()
     .title(t(player, "ui.clan.disband"))
     .body(`${t(player, "clan.disbanded", { name: doc?.name ?? "-", fee: 0 }).split(",")[0]}\n${t(player, "ui.clan.disband.warn")}`)
@@ -269,38 +269,38 @@ const confirmDisband = async (player: Player): Promise<void> => {
     .button(t(player, "common.no"));
   const response = await form.show(player);
   if (response.canceled || response.selection === undefined) {
-    busyNote(player, response);
+    bn(player, response);
     return;
   }
-  if (actions[response.selection] === "yes") report(player, disbandClan(player, false));
+  if (acti[response.selection] === "yes") repo(player, dc3(player, false));
 };
 
-const openInvite = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan:invite", async () => {
+const oi3 = async (player: Player): Promise<void> => {
+  await sra("ui:clan:invite", async () => {
     const form = new ModalFormData()
       .title(t(player, "ui.clan.invite"))
       .textField(t(player, "ui.clan.invite.name"), "Steve", { defaultValue: "" })
       .submitButton(t(player, "ui.confirm"));
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    report(player, invitePlayer(player, String(response.formValues[0] ?? "")));
+    repo(player, ip2(player, String(response.formValues[0] ?? "")));
   });
 };
 
-export const openClan = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:clan", async () => {
-    const doc = clanOf(player.id);
+export const oc7 = async (player: Player): Promise<void> => {
+  await sra("ui:clan", async () => {
+    const doc = co8(player.id);
     const tunables = getTunables();
     if (!doc) {
-      const invites = invitesFor(player);
-      const actions = ["create", invites.length > 0 ? "join" : "leader", "menu"];
+      const invites = if2(player);
+      const acti = ["create", invites.length > 0 ? "join" : "leader", "menu"];
       const form = new ActionFormData()
         .title(t(player, "ui.clan"))
-        .body([...clanStatus(player), `${t(player, "ui.clan.max")}: ${tunables.clanMaxMembers}`].join("\n").slice(0, 1600));
-      form.button(`${t(player, "ui.clan.create")} · ${money(player, CLANS.createCost)}`);
+        .body([...cs8(player), `${t(player, "ui.clan.max")}: ${tunables.clanMaxMembers}`].join("\n").slice(0, 1600));
+      form.button(`${t(player, "ui.clan.create")} · ${mone(player, clan2.createCost)}`);
       if (invites.length > 0) {
         form.button(`${t(player, "ui.clan.invites")} (${invites.length})`);
       } else {
@@ -310,28 +310,28 @@ export const openClan = async (player: Player): Promise<void> => {
 
       const response = await form.show(player);
       if (response.canceled || response.selection === undefined) {
-        busyNote(player, response);
+        bn(player, response);
         return;
       }
-      const action = actions[response.selection];
+      const action = acti[response.selection];
       if (action === "create") {
-        await openCreate(player);
+        await oc4(player);
         return;
       }
       if (action === "join") {
-        report(player, joinClan(player));
+        repo(player, jc(player));
         return;
       }
       if (action === "leader") {
-        sendPaged(player, clanLeaderboard(player, 10));
+        sendPaged(player, cl(player, 10));
         return;
       }
-      await openMenu(player);
+      await om4(player);
       return;
     }
 
-    const actions = ["members", "invite", "board", "home", "bank", "war", "leader", "leave", "disband", "menu"];
-    const form = new ActionFormData().title(t(player, "ui.clan")).body(clanStatus(player).join("\n").slice(0, 1800));
+    const acti = ["members", "invite", "board", "home", "bank", "war", "leader", "leave", "disband", "menu"];
+    const form = new ActionFormData().title(t(player, "ui.clan")).body(cs8(player).join("\n").slice(0, 1800));
     for (const label of [
       t(player, "ui.clan.members"),
       t(player, "ui.clan.invite"),
@@ -349,39 +349,39 @@ export const openClan = async (player: Player): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (actions[response.selection]) {
+    switch (acti[response.selection]) {
       case "members":
-        await openMembers(player);
+        await om(player);
         return;
       case "invite":
-        await openInvite(player);
+        await oi3(player);
         return;
       case "board":
-        await openBoard(player);
+        await ob5(player);
         return;
       case "home":
-        await openHome(player);
+        await oh(player);
         return;
       case "bank":
-        await openBank(player);
+        await ob6(player);
         return;
       case "war":
-        await openWars(player);
+        await ow3(player);
         return;
       case "leader":
-        sendPaged(player, clanLeaderboard(player, 10));
+        sendPaged(player, cl(player, 10));
         return;
       case "leave":
-        report(player, leaveClan(player));
+        repo(player, lc2(player));
         return;
       case "disband":
-        await confirmDisband(player);
+        await cd2(player);
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };

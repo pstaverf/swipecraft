@@ -1,87 +1,82 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { CONFIG } from "../config";
-import { safeRunAsync } from "../kernel/guard";
+import { conf3 } from "../config";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { metaChangeParam } from "../meta/index";
-import { CURRENCY } from "../meta/config";
+import { mcp } from "../meta/index";
+import { curr } from "../meta/config";
 import { getTunables } from "../meta/economy";
 import {
-  canPlaceQuarry,
-  closeQuarry,
-  collectQuarry,
-  createQuarry,
+  cpq,
+  cq4,
+  cq2,
+  cq3,
   findQuarry,
-  listQuarries,
-  quarryAdminLines,
-  quarryCells,
-  quarryLines,
-  quarryItems,
+  lq,
+  qal,
+  qc2,
+  ql,
+  qi,
   quarryShape,
   quarrySummary,
-  releaseQuarry,
-  teleportToQuarry,
+  rq,
+  ttq,
 } from "../world/quarry";
-import { checkSpawnIntegrity, spawnBlueprint, spawnPreviewLines, spawnStatus, startSpawnBuild, spawnStatusLines, setSpawnPoint } from "../world/spawnbuild";
-import { spawnProtectLine } from "../world/spawn";
-import { rankAdminLine } from "../meta/ranks";
-import { hudAdminLine } from "./hud";
+import { checkSpawnIntegrity, spawnBlueprint, spl, spawnStatus, startSpawnBuild, ssl, ssp } from "../world/spawnbuild";
+import { spl2 } from "../world/spawn";
+import { ral } from "../meta/ranks";
+import { hal } from "./hud";
 import {
-  canForgeTotem,
-  forgeTotem,
+  cft,
+  ft2,
   revokeTotem,
-  totemAdminLines,
-  totemHowLines,
-  totemMenuLines,
+  tal,
+  thl,
+  tml,
   totemRows,
   totemSummary,
   totemTierCost,
   totemTiers,
 } from "../world/totems";
-import type { TotemTierId } from "../types/domain";
-import { openMenu } from "./menu";
-import { busyNote, report } from "./common";
+import type { tti2 } from "../types/domain";
+import { om4 } from "./menu";
+import { bn, repo } from "./common";
 import "../world/messages";
 
-type Entry = { readonly key: string; readonly action: string; readonly params?: Record<string, string | number> };
+type entr = { readonly key: string; readonly action: string; readonly params?: Record<string, string | number> };
 
-/**
- * Подписи и действия карьерного экрана живут в одном списке (§5.6 ARCHITECTURE): кнопка
- * «Забрать добычу» физически не может оказаться привязанной к «Закрыть карьер».
- */
-const QUARRY_OWN_ENTRIES: readonly Entry[] = [
+const qoe: readonly entr[] = [
   { key: "quarry.collect", action: "collect" },
   { key: "quarry.go", action: "go" },
   { key: "quarry.close", action: "close" },
   { key: "quarry.how", action: "how" },
 ];
-const QUARRY_FREE_ENTRIES: readonly Entry[] = [{ key: "quarry.how", action: "how" }];
-/** подпись «за {cost} {symbol}» — цена живёт в CONFIG, поэтому строка собирается на рендере */
-const startEntry = (player: Player): Entry => ({
+const qfe: readonly entr[] = [{ key: "quarry.how", action: "how" }];
+const se2 = (player: Player): entr => ({
   key: "quarry.start",
   action: "start",
-  params: { cost: CONFIG.quarry.setupCost, symbol: CURRENCY.symbol },
+  params: { cost: conf3.quarry.setupCost, symbol: curr.symbol },
 });
-const BACK_ENTRY: Entry = { key: "ui.menu", action: "back" };
-const BACK_TO_WORLD: Entry = { key: "common.back", action: "back" };
-const CONFIRM_ENTRIES: readonly Entry[] = [
+const be4: entr = { key: "ui.menu", action: "back" };
+const btw: entr = { key: "common.back", action: "back" };
+const ce: readonly entr[] = [
   { key: "ui.confirm", action: "yes" },
   { key: "common.back", action: "back" },
 ];
 
-const quarryBody = (player: Player): string => {
-  const claim = findQuarry(player.id);
-  if (claim) return quarryLines(player).join("\n");
-  const shape = quarryShape();
-  const can = canPlaceQuarry(player);
+const qb = (player: Player): string => {
+  const clai2 = findQuarry(player.id);
+  if (clai2) return ql(player).join("\n");
+  const shap2 = quarryShape();
+  const can = cpq(player);
   const lines = [
     t(player, "quarry.body.none", {
-      side: shape.side,
-      depth: shape.depth,
-      cells: quarryCells(),
-      cost: CONFIG.quarry.setupCost,
-      symbol: CURRENCY.symbol,
-      stacks: CONFIG.quarry.bufferStacks,
+      side: shap2.side,
+      depth: shap2.depth,
+      cells: qc2(),
+      cost: conf3.quarry.setupCost,
+      symbol: curr.symbol,
+      stacks: conf3.quarry.bufferStacks,
     }),
   ];
   if (can.ok) lines.push(t(player, "quarry.ready", can.params));
@@ -89,59 +84,59 @@ const quarryBody = (player: Player): string => {
   return lines.join("\n");
 };
 
-const confirmLaunch = async (player: Player): Promise<void> => {
-  const can = canPlaceQuarry(player);
+const cl4 = async (player: Player): Promise<void> => {
+  const can = cpq(player);
   if (!can.ok) {
-    report(player, { ok: false, key: can.key, params: can.params });
+    repo(player, { ok: false, key: can.key, params: can.params });
     return;
   }
   const form = new ActionFormData().title(t(player, "quarry.title")).body(t(player, "quarry.ready", can.params).slice(0, 1800));
-  for (const entry of CONFIRM_ENTRIES) form.button(t(player, entry.key));
+  for (const entry of ce) form.button(t(player, entry.key));
   const response = await form.show(player);
   if (response.canceled || response.selection === undefined) {
-    busyNote(player, response);
+    bn(player, response);
     return;
   }
-  if (CONFIRM_ENTRIES[response.selection]?.action === "yes") report(player, createQuarry(player));
+  if (ce[response.selection]?.action === "yes") repo(player, cq3(player));
 };
 
-export const openQuarry = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:quarry", async () => {
-    const claim = findQuarry(player.id);
-    const entries = [...(claim ? QUARRY_OWN_ENTRIES : [startEntry(player), ...QUARRY_FREE_ENTRIES]), BACK_ENTRY];
-    const form = new ActionFormData().title(t(player, "quarry.title")).body(quarryBody(player).slice(0, 1800));
+export const oq = async (player: Player): Promise<void> => {
+  await sra("ui:quarry", async () => {
+    const clai2 = findQuarry(player.id);
+    const entries = [...(clai2 ? qoe : [se2(player), ...qfe]), be4];
+    const form = new ActionFormData().title(t(player, "quarry.title")).body(qb(player).slice(0, 1800));
     for (const entry of entries) {
-      const params = entry.action === "collect" && claim ? { items: quarryItems(claim) } : entry.params;
+      const params = entry.action === "collect" && clai2 ? { items: qi(clai2) } : entry.params;
       form.button(t(player, entry.key, params));
     }
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     switch (entries[response.selection]?.action) {
       case "collect":
-        report(player, collectQuarry(player));
+        repo(player, cq2(player));
         return;
       case "go":
-        report(player, teleportToQuarry(player));
+        repo(player, ttq(player));
         return;
       case "close":
-        report(player, closeQuarry(player));
+        repo(player, cq4(player));
         return;
       case "start":
-        await confirmLaunch(player);
+        await cl4(player);
         return;
       case "how":
-        player.sendMessage(t(player, "quarry.info", { cost: CONFIG.quarry.setupCost, symbol: CURRENCY.symbol, stacks: CONFIG.quarry.bufferStacks }));
+        player.sendMessage(t(player, "quarry.info", { cost: conf3.quarry.setupCost, symbol: curr.symbol, stacks: conf3.quarry.bufferStacks }));
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };
 
-const SPAWN_ENTRIES: readonly Entry[] = [
+const se: readonly entr[] = [
   { key: "admin.world.spawn.preview", action: "preview" },
   { key: "admin.world.spawn.check", action: "check" },
   { key: "admin.world.spawn.repair", action: "repair" },
@@ -149,24 +144,24 @@ const SPAWN_ENTRIES: readonly Entry[] = [
   { key: "admin.world.spawn.point", action: "point" },
 ];
 
-const openSpawnAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:spawn", async () => {
-    const entries = [...SPAWN_ENTRIES, BACK_TO_WORLD];
-    const body = [...spawnStatusLines(player), `blueprint: ${spawnBlueprint().length} ячеек, за проход ≤ ${CONFIG.spawn.blocksPerRun}`];
+const osa = async (player: Player): Promise<void> => {
+  await sra("ui:admin:spawn", async () => {
+    const entries = [...se, btw];
+    const body = [...ssl(player), `blueprint: ${spawnBlueprint().length} ячеек, за проход ≤ ${conf3.spawn.blocksPerRun}`];
     const form = new ActionFormData().title(t(player, "ui.admin.world.spawn")).body(body.join("\n").slice(0, 1800));
     for (const entry of entries) form.button(t(player, entry.key));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const action = entries[response.selection]?.action;
     if (action === "preview") {
-      player.sendMessage(spawnPreviewLines().join("\n").slice(0, 1800));
+      player.sendMessage(spl().join("\n").slice(0, 1800));
       return;
     }
     if (action === "check") {
-      const check = checkSpawnIntegrity(true);
+      const chec = checkSpawnIntegrity(true);
       player.sendMessage(
         t(player, "spawn.status", {
           done: spawnStatus().built,
@@ -174,27 +169,27 @@ const openSpawnAdmin = async (player: Player): Promise<void> => {
           cursor: spawnStatus().cursor,
           mode: t(player, spawnStatus().mode === "repair" ? "spawn.mode.repair" : "spawn.mode.build"),
           state: t(player, spawnStatus().running ? "spawn.state.running" : "spawn.state.idle"),
-          missing: check.missing,
+          missing: chec.missing,
         }),
       );
       return;
     }
     if (action === "repair" || action === "build") {
-      report(player, startSpawnBuild(player.name, action, { sweep: action === "repair" }));
+      repo(player, startSpawnBuild(player.name, action, { sweep: action === "repair" }));
       return;
     }
     if (action === "point") {
-      setSpawnPoint();
-      report(player, { ok: true, key: "common.raw", params: { text: t(player, "spawn.point.set", { x: CONFIG.lobby.x, y: CONFIG.lobby.y, z: CONFIG.lobby.z }) } });
+      ssp();
+      repo(player, { ok: true, key: "common.raw", params: { text: t(player, "spawn.point.set", { x: conf3.lobby.x, y: conf3.lobby.y, z: conf3.lobby.z }) } });
       return;
     }
-    await openWorldMods(player);
+    await owm(player);
   });
 };
 
-const QUARRY_ADMIN_BACK: Entry = BACK_TO_WORLD;
+const qab: entr = btw;
 
-const MOD_TOGGLES: readonly {
+const mt: readonly {
   readonly key: string;
   readonly path:
     | "queueEnabled"
@@ -216,165 +211,158 @@ const MOD_TOGGLES: readonly {
   { key: "admin.world.hudsidebar.toggle", path: "hudSidebarEnabled" },
 ];
 
-/**
- * Стоп-краны: восемь булевых тумблеров мира в одном списке (§5.6). Ничего не меняется молча —
- * применённые флаги печатаются, а «изменений нет» тоже ответ, а не тишина.
- */
-const openModToggles = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:mods", async () => {
+const omt = async (player: Player): Promise<void> => {
+  await sra("ui:admin:mods", async () => {
     const tunables = getTunables();
     const form = new ModalFormData().title(t(player, "ui.admin.world.mods"));
-    for (const toggle of MOD_TOGGLES) form.toggle(t(player, toggle.key), { defaultValue: Boolean(tunables[toggle.path]) });
+    for (const toggle of mt) form.toggle(t(player, toggle.key), { defaultValue: Boolean(tunables[toggle.path]) });
     form.submitButton(t(player, "ui.confirm"));
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const values = response.formValues;
-    const applied: string[] = [];
-    const refused: string[] = [];
-    MOD_TOGGLES.forEach((toggle, index) => {
+    const appl: string[] = [];
+    const refu2: string[] = [];
+    mt.forEach((toggle, index) => {
       const raw = values[index];
-      // тумблер мог не прийти в ответе (форму открыли до обновления конфига) — читаем как
-      // «не трогать», а не как «выключить молча»: тот же класс бага, что со «слипанием» toggle
-      if (raw === undefined) return;
+                  if (raw === undefined) return;
       const next = raw === true || raw === "true";
       if (Boolean(tunables[toggle.path]) === next) return;
-      const result = metaChangeParam(toggle.path, next ? "true" : "false");
-      if (result.ok) applied.push(result.message);
-      else refused.push(`${toggle.path}: ${result.message}`);
+      const result = mcp(toggle.path, next ? "true" : "false");
+      if (result.ok) appl.push(result.message);
+      else refu2.push(`${toggle.path}: ${result.message}`);
     });
-    if (applied.length > 0) {
-      for (const line of applied) report(player, { ok: true, key: "common.raw", params: { text: line } });
-    } else if (refused.length === 0) {
+    if (appl.length > 0) {
+      for (const line of appl) repo(player, { ok: true, key: "common.raw", params: { text: line } });
+    } else if (refu2.length === 0) {
       player.sendMessage(t(player, "admin.world.mods.none"));
     }
-    if (refused.length > 0) player.sendMessage(t(player, "admin.world.mods.partial", { count: refused.length, detail: refused.join("; ") }));
+    if (refu2.length > 0) player.sendMessage(t(player, "admin.world.mods.partial", { count: refu2.length, detail: refu2.join("; ") }));
   });
 };
 
-const openQuarryAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:quarry", async () => {
-    const rows = listQuarries();
-    const entries: Entry[] = rows.map((claim) => ({
+const oqa = async (player: Player): Promise<void> => {
+  await sra("ui:admin:quarry", async () => {
+    const rows = lq();
+    const entries: entr[] = rows.map((clai2) => ({
       key: "admin.quarry.release",
-      action: `release:${claim.id}`,
-      params: { id: claim.id, owner: claim.ownerName },
+      action: `release:${clai2.id}`,
+      params: { id: clai2.id, owner: clai2.ownerName },
     }));
-    entries.push(QUARRY_ADMIN_BACK);
+    entries.push(qab);
     const form = new ActionFormData()
       .title(t(player, "ui.admin.world.quarry"))
-      .body((rows.length === 0 ? t(player, "admin.quarry.none") : quarryAdminLines().join("\n")).slice(0, 1800));
+      .body((rows.length === 0 ? t(player, "admin.quarry.none") : qal().join("\n")).slice(0, 1800));
     for (const entry of entries) form.button(t(player, entry.key, entry.params));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const action = entries[response.selection]?.action;
     if (action?.startsWith("release:")) {
-      report(player, releaseQuarry(player.name, action.slice("release:".length)));
+      repo(player, rq(player.name, action.slice("release:".length)));
       return;
     }
-    await openWorldMods(player);
+    await owm(player);
   });
 };
 
-const TOTEM_ENTRIES: readonly Entry[] = [
+const te: readonly entr[] = [
   { key: "totem.forge", action: "forge" },
   { key: "totem.how", action: "how" },
 ];
 
-const confirmForge = async (player: Player, tier: TotemTierId): Promise<void> => {
-  const can = canForgeTotem(player, tier);
+const cf = async (player: Player, tier: tti2): Promise<void> => {
+  const can = cft(player, tier);
   if (!can.ok) {
-    report(player, can);
+    repo(player, can);
     return;
   }
   const form = new ActionFormData().title(t(player, "totem.title")).body(t(player, can.key, can.params).slice(0, 1800));
-  for (const entry of CONFIRM_ENTRIES) form.button(t(player, entry.key));
+  for (const entry of ce) form.button(t(player, entry.key));
   const response = await form.show(player);
   if (response.canceled || response.selection === undefined) {
-    busyNote(player, response);
+    bn(player, response);
     return;
   }
-  if (CONFIRM_ENTRIES[response.selection]?.action === "yes") report(player, forgeTotem(player, tier));
+  if (ce[response.selection]?.action === "yes") repo(player, ft2(player, tier));
 };
 
-/** Выбор обряда: подписи кнопок собираются из одного списка, как и всё остальное (§5.6). */
-const openTotemPick = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:totems:pick", async () => {
-    const entries: Entry[] = totemTiers().map((tier) => ({
+const otp = async (player: Player): Promise<void> => {
+  await sra("ui:totems:pick", async () => {
+    const entries: entr[] = totemTiers().map((tier) => ({
       key: "totem.tier.pick",
       action: `forge:${tier.id}`,
-      params: { name: t(player, `totem.tier.${tier.id}`), charges: tier.charges, cost: totemTierCost(tier.id).total, symbol: CURRENCY.symbol },
+      params: { name: t(player, `totem.tier.${tier.id}`), charges: tier.charges, cost: totemTierCost(tier.id).total, symbol: curr.symbol },
     }));
     entries.push({ key: "common.back", action: "back" });
-    const form = new ActionFormData().title(t(player, "totem.forge.pick")).body(totemMenuLines(player).join("\n").slice(0, 1800));
+    const form = new ActionFormData().title(t(player, "totem.forge.pick")).body(tml(player).join("\n").slice(0, 1800));
     for (const entry of entries) form.button(t(player, entry.key, entry.params));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const action = entries[response.selection]?.action ?? "";
     if (action.startsWith("forge:")) {
-      await confirmForge(player, action.slice("forge:".length) as TotemTierId);
+      await cf(player, action.slice("forge:".length) as tti2);
       return;
     }
-    await openTotems(player);
+    await ot(player);
   });
 };
 
-export const openTotems = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:totems", async () => {
-    const entries = [...TOTEM_ENTRIES, BACK_ENTRY];
-    const form = new ActionFormData().title(t(player, "totem.title")).body(totemMenuLines(player).join("\n").slice(0, 1800));
+export const ot = async (player: Player): Promise<void> => {
+  await sra("ui:totems", async () => {
+    const entries = [...te, be4];
+    const form = new ActionFormData().title(t(player, "totem.title")).body(tml(player).join("\n").slice(0, 1800));
     for (const entry of entries) form.button(t(player, entry.key));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     switch (entries[response.selection]?.action) {
       case "forge":
-        await openTotemPick(player);
+        await otp(player);
         return;
       case "how":
-        player.sendMessage(totemHowLines(player).join("\n").slice(0, 1800));
+        player.sendMessage(thl(player).join("\n").slice(0, 1800));
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };
 
-const openTotemAdmin = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:totems", async () => {
+const ota = async (player: Player): Promise<void> => {
+  await sra("ui:admin:totems", async () => {
     const rows = totemRows().filter((row) => row.charges > 0);
     const all = totemRows();
-    const entries: Entry[] = rows.map((row) => ({ key: "totem.revoke", action: `revoke:${row.serial}`, params: { serial: row.serial } }));
-    entries.push(BACK_TO_WORLD);
+    const entries: entr[] = rows.map((row) => ({ key: "totem.revoke", action: `revoke:${row.serial}`, params: { serial: row.serial } }));
+    entries.push(btw);
     const form = new ActionFormData()
       .title(t(player, "ui.admin.world.totems"))
-      .body((all.length === 0 ? t(player, "totem.admin.none") : totemAdminLines(player).join("\n")).slice(0, 1800));
+      .body((all.length === 0 ? t(player, "totem.admin.none") : tal(player).join("\n")).slice(0, 1800));
     for (const entry of entries) form.button(t(player, entry.key, entry.params));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
     const action = entries[response.selection]?.action;
     if (action?.startsWith("revoke:")) {
-      report(player, revokeTotem(player.name, action.slice("revoke:".length)));
+      repo(player, revokeTotem(player.name, action.slice("revoke:".length)));
       return;
     }
-    await openWorldMods(player);
+    await owm(player);
   });
 };
 
-const WORLD_ADMIN_ENTRIES: readonly Entry[] = [
+const wae: readonly entr[] = [
   { key: "ui.admin.world.quarry", action: "quarry" },
   { key: "ui.admin.world.spawn", action: "spawn" },
   { key: "ui.admin.world.totems", action: "totems" },
@@ -382,17 +370,17 @@ const WORLD_ADMIN_ENTRIES: readonly Entry[] = [
   { key: "ui.menu", action: "back" },
 ];
 
-export const openWorldMods = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:world", async () => {
-    const summary = quarrySummary();
+export const owm = async (player: Player): Promise<void> => {
+  await sra("ui:admin:world", async () => {
+    const summ = quarrySummary();
     const status = spawnStatus();
     const body = [
       t(player, "admin.world.quarry.line", {
-        claims: summary.claims,
-        online: summary.online,
-        mined: summary.mined,
-        items: summary.items,
-        state: summary.enabled ? t(player, "admin.world.on") : t(player, "admin.world.off"),
+        claims: summ.claims,
+        online: summ.online,
+        mined: summ.mined,
+        items: summ.items,
+        state: summ.enabled ? t(player, "admin.world.on") : t(player, "admin.world.off"),
       }),
       t(player, "admin.world.spawn.line", {
         done: status.built,
@@ -401,7 +389,7 @@ export const openWorldMods = async (player: Player): Promise<void> => {
         state: t(player, status.running ? "spawn.state.running" : "spawn.state.idle"),
         missing: status.missing,
       }),
-      t(player, "admin.world.quarry.shape", { cells: quarryCells(), cost: CONFIG.quarry.setupCost, symbol: CURRENCY.symbol, max: CONFIG.quarry.maxClaims }),
+      t(player, "admin.world.quarry.shape", { cells: qc2(), cost: conf3.quarry.setupCost, symbol: curr.symbol, max: conf3.quarry.maxClaims }),
       (() => {
         const totems = totemSummary();
         return t(player, "admin.world.totem.line", {
@@ -412,32 +400,32 @@ export const openWorldMods = async (player: Player): Promise<void> => {
           state: totems.enabled ? t(player, "admin.world.on") : t(player, "admin.world.off"),
         });
       })(),
-      spawnProtectLine(player),
-      rankAdminLine(player),
-      hudAdminLine(player),
+      spl2(player),
+      ral(player),
+      hal(player),
     ].join("\n");
     const form = new ActionFormData().title(t(player, "ui.admin.world")).body(body.slice(0, 1800));
-    for (const entry of WORLD_ADMIN_ENTRIES) form.button(t(player, entry.key));
+    for (const entry of wae) form.button(t(player, entry.key));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      busyNote(player, response);
+      bn(player, response);
       return;
     }
-    switch (WORLD_ADMIN_ENTRIES[response.selection]?.action) {
+    switch (wae[response.selection]?.action) {
       case "quarry":
-        await openQuarryAdmin(player);
+        await oqa(player);
         return;
       case "spawn":
-        await openSpawnAdmin(player);
+        await osa(player);
         return;
       case "totems":
-        await openTotemAdmin(player);
+        await ota(player);
         return;
       case "toggles":
-        await openModToggles(player);
+        await omt(player);
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };

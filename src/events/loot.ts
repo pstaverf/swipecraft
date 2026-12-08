@@ -1,30 +1,30 @@
 import { Container, ItemStack, Player } from "@minecraft/server";
 import { log } from "../kernel/logger";
-import type { LootEntry, LootTable } from "./types";
+import type { le2, lt2 } from "./types";
 
-const randomInt = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
+const ri = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 
-export const totalWeight = (pool: LootEntry[]): number =>
+export const tw = (pool: le2[]): number =>
   pool.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
 
-export const rollTable = (table: LootTable): ItemStack[] => {
+export const rt5 = (tabl2: lt2): ItemStack[] => {
   const stacks: ItemStack[] = [];
-  for (const entry of table.guaranteed) {
+  for (const entry of tabl2.guaranteed) {
     try {
       stacks.push(new ItemStack(entry.item, entry.amount));
     } catch (error) {
       log.error("loot", `${entry.item}: ${String(error)}`);
     }
   }
-  const total = totalWeight(table.pool);
-  if (total <= 0 || table.rolls <= 0) return stacks;
-  for (let roll = 0; roll < table.rolls; roll += 1) {
-    let ticket = Math.random() * total;
-    for (const entry of table.pool) {
-      ticket -= Math.max(0, entry.weight);
-      if (ticket > 0) continue;
+  const total = tw(tabl2.pool);
+  if (total <= 0 || tabl2.rolls <= 0) return stacks;
+  for (let roll = 0; roll < tabl2.rolls; roll += 1) {
+    let tick2 = Math.random() * total;
+    for (const entry of tabl2.pool) {
+      tick2 -= Math.max(0, entry.weight);
+      if (tick2 > 0) continue;
       try {
-        stacks.push(new ItemStack(entry.item, randomInt(entry.min, entry.max)));
+        stacks.push(new ItemStack(entry.item, ri(entry.min, entry.max)));
       } catch (error) {
         log.error("loot", `${entry.item}: ${String(error)}`);
       }
@@ -34,9 +34,9 @@ export const rollTable = (table: LootTable): ItemStack[] => {
   return stacks;
 };
 
-export const giveStacks = (player: Player, stacks: ItemStack[]): void => {
-  const inventory = player.getComponent("minecraft:inventory");
-  const container: Container | undefined = inventory?.container;
+export const gs = (player: Player, stacks: ItemStack[]): void => {
+  const inve = player.getComponent("minecraft:inventory");
+  const container: Container | undefined = inve?.container;
   for (const stack of stacks) {
     try {
       if (container) {
@@ -54,8 +54,8 @@ export const giveStacks = (player: Player, stacks: ItemStack[]): void => {
   }
 };
 
-export const fillContainer = (container: Container, table: LootTable): number => {
-  const stacks = rollTable(table);
+export const fc2 = (container: Container, tabl2: lt2): number => {
+  const stacks = rt5(tabl2);
   let slot = 0;
   for (const stack of stacks) {
     if (slot >= container.size) break;
@@ -69,7 +69,7 @@ export const fillContainer = (container: Container, table: LootTable): number =>
   return slot;
 };
 
-export const announceLoot = (player: Player, stacks: ItemStack[]): void => {
+export const al4 = (player: Player, stacks: ItemStack[]): void => {
   const names = stacks.map((stack) => `${stack.typeId.replace("minecraft:", "")} x${stack.amount}`).join(", ");
   try {
     player.sendMessage(`+ ${names}`);

@@ -1,120 +1,120 @@
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { notifyAdmins } from "../security/audit";
-import { META_KEYS } from "./config";
-import { createPlayerMeta } from "./defaults";
-import type { PlayerMeta } from "../types/domain";
+import { lwj, swj } from "../kernel/store";
+import { na } from "../security/audit";
+import { mk2 } from "./config";
+import { cpm } from "./defaults";
+import type { pm2 } from "../types/domain";
 
-const MAX_BYTES = 2_000_000;
-const PRUNE_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+const mb3 = 2_000_000;
+const pam = 60 * 24 * 60 * 60 * 1000;
 
-const cache = new Map<string, PlayerMeta>();
+const cach2 = new Map<string, pm2>();
 const dirty = new Set<string>();
 
-let loaded = false;
-let blocked = false;
-let lastBytes = 0;
+let load = false;
+let bloc = false;
+let lb5 = 0;
 
-const snapshot = (): Record<string, PlayerMeta> => {
-  const data: Record<string, PlayerMeta> = {};
-  for (const [id, record] of cache) data[id] = record;
+const snap = (): Record<string, pm2> => {
+  const data: Record<string, pm2> = {};
+  for (const [id, record] of cach2) data[id] = record;
   return data;
 };
 
-export const loadBalances = (): number => {
-  const stored = loadWorldJson<Record<string, PlayerMeta> | undefined>(META_KEYS.balances, undefined);
-  if (stored) {
-    for (const [id, record] of Object.entries(stored)) {
+export const lb4 = (): number => {
+  const stor = lwj<Record<string, pm2> | undefined>(mk2.balances, undefined);
+  if (stor) {
+    for (const [id, record] of Object.entries(stor)) {
       if (!record || typeof record !== "object") continue;
-      cache.set(id, { ...createPlayerMeta(record.name ?? id), ...record });
+      cach2.set(id, { ...cpm(record.name ?? id), ...record });
     }
   }
-  loaded = true;
-  return cache.size;
+  load = true;
+  return cach2.size;
 };
 
-export const isLoaded = (): boolean => loaded;
+export const il3 = (): boolean => load;
 
-export const getMeta = (playerId: string, name: string): PlayerMeta => {
-  const existing = cache.get(playerId);
-  if (existing) {
-    if (name.length > 0 && existing.name !== name) {
-      existing.name = name;
+export const gm2 = (playerId: string, name: string): pm2 => {
+  const exis = cach2.get(playerId);
+  if (exis) {
+    if (name.length > 0 && exis.name !== name) {
+      exis.name = name;
       dirty.add(playerId);
     }
-    return existing;
+    return exis;
   }
-  const created = createPlayerMeta(name);
-  cache.set(playerId, created);
+  const crea = cpm(name);
+  cach2.set(playerId, crea);
   dirty.add(playerId);
-  return created;
+  return crea;
 };
 
-export const peekMeta = (playerId: string): PlayerMeta | undefined => cache.get(playerId);
+export const pm3 = (playerId: string): pm2 | undefined => cach2.get(playerId);
 
-export const markDirty = (playerId: string): void => {
+export const md3 = (playerId: string): void => {
   dirty.add(playerId);
 };
 
-export const flushBalances = (): number => {
+export const fb = (): number => {
   if (dirty.size === 0) return 0;
-  const data = snapshot();
+  const data = snap();
   const bytes = JSON.stringify(data).length;
-  lastBytes = bytes;
-  if (bytes > MAX_BYTES) {
-    if (!blocked) {
-      blocked = true;
-      log.error("balances", `хранилище переполнено: ${bytes} > ${MAX_BYTES}, запись приостановлена`);
-      notifyAdmins(`[eco] Хранилище балансов переполнено (${bytes} байт). Данные в памяти, на диск не пишемся: сократи архив через админ-меню.`);
+  lb5 = bytes;
+  if (bytes > mb3) {
+    if (!bloc) {
+      bloc = true;
+      log.error("balances", `хранилище переполнено: ${bytes} > ${mb3}, запись приостановлена`);
+      na(`[eco] Хранилище балансов переполнено (${bytes} байт). Данные в памяти, на диск не пишемся: сократи архив через админ-меню.`);
     }
     return -1;
   }
-  blocked = false;
-  saveWorldJson(META_KEYS.balances, data);
+  bloc = false;
+  swj(mk2.balances, data);
   dirty.clear();
   return Object.keys(data).length;
 };
 
-export const pruneBalances = (inactiveDays: number): number => {
-  const cutoff = Date.now() - Math.max(1, inactiveDays) * 24 * 60 * 60 * 1000;
-  let removed = 0;
-  for (const [id, record] of cache) {
-    if (record.updatedAt >= cutoff) continue;
+export const pb = (id2: number): number => {
+  const cuto = Date.now() - Math.max(1, id2) * 24 * 60 * 60 * 1000;
+  let remo = 0;
+  for (const [id, record] of cach2) {
+    if (record.updatedAt >= cuto) continue;
     if (record.coins > 0 || record.lockedCoins > 0 || record.caseKeys > 0) continue;
-    cache.delete(id);
+    cach2.delete(id);
     dirty.delete(id);
-    removed += 1;
+    remo += 1;
   }
-  if (removed > 0) {
-    for (const id of cache.keys()) dirty.add(id);
-    log.warn("balances", `удалено записей: ${removed}`);
+  if (remo > 0) {
+    for (const id of cach2.keys()) dirty.add(id);
+    log.warn("balances", `удалено записей: ${remo}`);
   }
-  return removed;
+  return remo;
 };
 
-export const balancesReport = (): string[] => {
-  let withCoins = 0;
+export const br = (): string[] => {
+  let wc3 = 0;
   let total = 0;
-  let stale = 0;
-  const cutoff = Date.now() - PRUNE_AFTER_MS;
-  for (const record of cache.values()) {
+  let stal = 0;
+  const cuto = Date.now() - pam;
+  for (const record of cach2.values()) {
     total += record.coins + record.lockedCoins;
-    if (record.coins + record.lockedCoins > 0) withCoins += 1;
-    if (record.updatedAt < cutoff) stale += 1;
+    if (record.coins + record.lockedCoins > 0) wc3 += 1;
+    if (record.updatedAt < cuto) stal += 1;
   }
   return [
-    `записей: ${cache.size}, не записано на диск: ${dirty.size}`,
-    `сумма на руках: ${total}, байт: ${lastBytes}/${MAX_BYTES}`,
-    `недавно не активны (>60 дней): ${stale}`,
-    `запись на диск: ${blocked ? "заблокирована (переполнение)" : "нормально"}`,
-    `игроков с балансом: ${withCoins}`,
+    `записей: ${cach2.size}, не записано на диск: ${dirty.size}`,
+    `сумма на руках: ${total}, байт: ${lb5}/${mb3}`,
+    `недавно не активны (>60 дней): ${stal}`,
+    `запись на диск: ${bloc ? "заблокирована (переполнение)" : "нормально"}`,
+    `игроков с балансом: ${wc3}`,
   ];
 };
 
-export const allMeta = (): Record<string, PlayerMeta> => {
-  const data: Record<string, PlayerMeta> = {};
-  for (const [id, record] of cache) data[id] = record;
+export const am = (): Record<string, pm2> => {
+  const data: Record<string, pm2> = {};
+  for (const [id, record] of cach2) data[id] = record;
   return data;
 };
 
-export const metaCount = (): number => cache.size;
+export const mc4 = (): number => cach2.size;

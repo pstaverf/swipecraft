@@ -1,48 +1,48 @@
 import { Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { clamp } from "../kernel/util";
+import { lwj, swj } from "../kernel/store";
+import { clam2 } from "../kernel/util";
 import { audit } from "../security/audit";
-import { DAILY, LEADERBOARD, META_KEYS, ORE_BLOCKS, QUESTS, STREAKS } from "./config";
-import { getMeta, markDirty } from "./balances";
-import { grantKeys, metaOf, mint } from "./economy";
-import type { QuestKind } from "./config";
+import { dail, lead, mk2, ob3, ques, stre } from "./config";
+import { gm2, md3 } from "./balances";
+import { gk, metaOf, mint } from "./economy";
+import type { qk } from "./config";
 import "./messages";
-import type { TopRow } from "../types/domain";
+import type { tr10 } from "../types/domain";
 
-const DAY_MS = 86_400_000;
+const dm2 = 86_400_000;
 
-export interface ProgressResult {
+export interface pr2 {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
-let top: Record<string, TopRow> = {};
-let oreSet: Set<string> = new Set(ORE_BLOCKS);
+let top: Record<string, tr10> = {};
+let os7: Set<string> = new Set(ob3);
 let dirty = false;
 
-const dayIndex = (): number => Math.floor(Date.now() / DAY_MS);
+const di4 = (): number => Math.floor(Date.now() / dm2);
 
-export const loadProgress = (): void => {
-  const stored = loadWorldJson<Record<string, TopRow> | undefined>(META_KEYS.top, undefined);
-  if (stored && typeof stored === "object") top = stored;
-  oreSet = new Set(ORE_BLOCKS);
+export const lp = (): void => {
+  const stor = lwj<Record<string, tr10> | undefined>(mk2.top, undefined);
+  if (stor && typeof stor === "object") top = stor;
+  os7 = new Set(ob3);
 };
 
-const persistTop = (): void => {
+const pt = (): void => {
   if (!dirty) return;
-  saveWorldJson(META_KEYS.top, top);
+  swj(mk2.top, top);
   dirty = false;
 };
 
-const scoreOf = (row: TopRow): number => row.kills * 3 + row.points + Math.floor(row.coins / 1000);
+const so = (row: tr10): number => row.kills * 3 + row.points + Math.floor(row.coins / 1000);
 
-export const updateTopRow = (player: Player): void => {
+export const utr = (player: Player): void => {
   const meta = metaOf(player);
-  const previous = top[player.id];
-  const row: TopRow = {
+  const prev = top[player.id];
+  const row: tr10 = {
     id: player.id,
     name: player.name,
     kills: meta.pvpKills,
@@ -50,16 +50,16 @@ export const updateTopRow = (player: Player): void => {
     coins: meta.coins,
     points: meta.streakBest,
     streak: meta.streak,
-    clan: previous?.clan ?? "",
+    clan: prev?.clan ?? "",
   };
   top[player.id] = row;
   const entries = Object.values(top);
-  if (entries.length > LEADERBOARD.keepRows) {
+  if (entries.length > lead.keepRows) {
     const keep = new Set(
       entries
         .slice()
-        .sort((left, right) => scoreOf(right) - scoreOf(left))
-        .slice(0, LEADERBOARD.keepRows)
+        .sort((left, righ) => so(righ) - so(left))
+        .slice(0, lead.keepRows)
         .map((item) => item.id),
     );
     for (const id of Object.keys(top)) {
@@ -69,44 +69,44 @@ export const updateTopRow = (player: Player): void => {
   dirty = true;
 };
 
-export const setClanTag = (playerId: string, clanName: string): void => {
+export const sct = (playerId: string, cn4: string): void => {
   const row = top[playerId];
   if (!row) return;
-  if (row.clan === clanName) return;
-  row.clan = clanName;
+  if (row.clan === cn4) return;
+  row.clan = cn4;
   dirty = true;
 };
 
-export const recordKill = (killer: Player, victim: Player): void => {
-  const killerMeta = metaOf(killer);
-  const victimMeta = getMeta(victim.id, victim.name);
-  killerMeta.streak += 1;
-  killerMeta.streakAt = Date.now();
-  killerMeta.streakBest = Math.max(killerMeta.streakBest, killerMeta.streak);
-  killerMeta.quests.pvp = (killerMeta.quests.pvp ?? 0) + 1;
-  killerMeta.pvpKills += 1;
-  killerMeta.updatedAt = Date.now();
-  markDirty(killer.id);
-  victimMeta.streak = 0;
-  victimMeta.pvpDeaths += 1;
-  victimMeta.updatedAt = Date.now();
-  markDirty(victim.id);
-  const reward = STREAKS.find((row) => row.kills === killerMeta.streak);
-  if (reward) {
-    mint(killer, reward.coins, `streak ${reward.kills}`);
-    if ("keys" in reward && reward.keys) grantKeys(killer, reward.keys, `streak ${reward.kills}`);
+export const rk = (killer: Player, victim: Player): void => {
+  const km2 = metaOf(killer);
+  const vm2 = gm2(victim.id, victim.name);
+  km2.streak += 1;
+  km2.streakAt = Date.now();
+  km2.streakBest = Math.max(km2.streakBest, km2.streak);
+  km2.quests.pvp = (km2.quests.pvp ?? 0) + 1;
+  km2.pvpKills += 1;
+  km2.updatedAt = Date.now();
+  md3(killer.id);
+  vm2.streak = 0;
+  vm2.pvpDeaths += 1;
+  vm2.updatedAt = Date.now();
+  md3(victim.id);
+  const rewa = stre.find((row) => row.kills === km2.streak);
+  if (rewa) {
+    mint(killer, rewa.coins, `streak ${rewa.kills}`);
+    if ("keys" in rewa && rewa.keys) gk(killer, rewa.keys, `streak ${rewa.kills}`);
     try {
       killer.sendMessage(
         t(killer, "streak.award", {
-          kills: reward.kills,
-          coins: reward.coins,
-          keys: "keys" in reward && reward.keys ? t(killer, "daily.keys", { keys: reward.keys }) : "",
+          kills: rewa.kills,
+          coins: rewa.coins,
+          keys: "keys" in rewa && rewa.keys ? t(killer, "daily.keys", { keys: rewa.keys }) : "",
         }),
       );
       for (const player of world.getAllPlayers()) {
         if (player.id === killer.id) continue;
         try {
-          player.sendMessage(t(player, "streak.broadcast", { player: killer.name, kills: reward.kills }));
+          player.sendMessage(t(player, "streak.broadcast", { player: killer.name, kills: rewa.kills }));
         } catch {
           continue;
         }
@@ -114,38 +114,38 @@ export const recordKill = (killer: Player, victim: Player): void => {
     } catch (error) {
       log.debug("meta", `streak msg: ${String(error)}`);
     }
-    audit("meta", "streak", killer.name, `${reward.kills} убийств подряд`);
+    audit("meta", "streak", killer.name, `${rewa.kills} убийств подряд`);
   }
-  updateTopRow(killer);
+  utr(killer);
 };
 
-export const recordDeath = (player: Player): void => {
+export const rd3 = (player: Player): void => {
   const meta = metaOf(player);
   if (meta.streak > 0) {
     meta.streak = 0;
-    markDirty(player.id);
+    md3(player.id);
   }
-  updateTopRow(player);
+  utr(player);
 };
 
-export const isOre = (typeId: string): boolean => oreSet.has(typeId);
+export const io3 = (typeId: string): boolean => os7.has(typeId);
 
-export const bumpQuest = (player: Player, kind: QuestKind, amount: number): void => {
+export const bq = (player: Player, kind: qk, amount: number): void => {
   const meta = metaOf(player);
-  let announced = 0;
-  for (const quest of QUESTS) {
-    if (quest.kind !== kind) continue;
-    if (meta.claimedQuests[quest.id] !== undefined) continue;
-    const before = meta.quests[quest.id] ?? 0;
-    if (before >= quest.target) continue;
-    const after = Math.min(quest.target, before + amount);
-    if (after === before) continue;
-    meta.quests[quest.id] = after;
+  let anno = 0;
+  for (const ques2 of ques) {
+    if (ques2.kind !== kind) continue;
+    if (meta.claimedQuests[ques2.id] !== undefined) continue;
+    const befo = meta.quests[ques2.id] ?? 0;
+    if (befo >= ques2.target) continue;
+    const afte = Math.min(ques2.target, befo + amount);
+    if (afte === befo) continue;
+    meta.quests[ques2.id] = afte;
     meta.updatedAt = Date.now();
-    markDirty(player.id);
-    if (before < quest.target && after >= quest.target) announced += 1;
+    md3(player.id);
+    if (befo < ques2.target && afte >= ques2.target) anno += 1;
   }
-  if (announced > 0) {
+  if (anno > 0) {
     try {
       player.sendMessage(t(player, "quest.done.short"));
     } catch {
@@ -154,158 +154,158 @@ export const bumpQuest = (player: Player, kind: QuestKind, amount: number): void
   }
 };
 
-export const recordOre = (player: Player, typeId: string, amount: number): void => {
-  if (!isOre(typeId)) return;
-  bumpQuest(player, "mine", amount);
+export const ro2 = (player: Player, typeId: string, amount: number): void => {
+  if (!io3(typeId)) return;
+  bq(player, "mine", amount);
 };
 
-export const recordMobKill = (player: Player): void => {
-  bumpQuest(player, "mob", 1);
+export const rmk = (player: Player): void => {
+  bq(player, "mob", 1);
 };
 
-export const recordTrade = (player: Player): void => {
-  bumpQuest(player, "trade", 1);
+export const rt3 = (player: Player): void => {
+  bq(player, "trade", 1);
 };
 
-export const recordEvent = (player: Player): void => {
-  bumpQuest(player, "event", 1);
+export const re = (player: Player): void => {
+  bq(player, "event", 1);
 };
 
-export const dailyState = (player: Player): { ready: boolean; index: number; streak: number } => {
+export const ds3 = (player: Player): { ready: boolean; index: number; streak: number } => {
   const meta = metaOf(player);
-  const day = dayIndex();
+  const day = di4();
   const gap = day - meta.dailyDay;
-  const nextIndex = meta.dailyDay === 0 ? 0 : gap <= 1 ? (meta.dailyStreak + 1) % DAILY.rewards.length : 0;
-  return { ready: gap >= 1 || meta.dailyDay === 0, index: nextIndex, streak: meta.dailyStreak };
+  const ni = meta.dailyDay === 0 ? 0 : gap <= 1 ? (meta.dailyStreak + 1) % dail.rewards.length : 0;
+  return { ready: gap >= 1 || meta.dailyDay === 0, index: ni, streak: meta.dailyStreak };
 };
 
-export const claimDaily = (player: Player): ProgressResult => {
+export const cd5 = (player: Player): pr2 => {
   const meta = metaOf(player);
-  const day = dayIndex();
+  const day = di4();
   if (meta.dailyDay === day) {
     return { ok: false, key: "daily.already", params: { hoursLeft: Math.max(0, 24 - new Date().getHours()) } };
   }
   const gap = meta.dailyDay === 0 ? 1 : day - meta.dailyDay;
   const streak = gap <= 1 ? meta.dailyStreak + 1 : 0;
-  const index = streak % DAILY.rewards.length;
-  const reward = DAILY.rewards[index];
-  const bonus = Math.min(streak, DAILY.streakMax) * DAILY.streakBonus;
-  const total = reward.coins + bonus;
+  const index = streak % dail.rewards.length;
+  const rewa = dail.rewards[index];
+  const bonus = Math.min(streak, dail.streakMax) * dail.streakBonus;
+  const total = rewa.coins + bonus;
   const result = mint(player, total, `daily ${index + 1}`);
   if (!result.ok) return { ok: false, key: result.key, params: result.params };
-  if (reward.keys > 0) grantKeys(player, reward.keys, "daily keys");
+  if (rewa.keys > 0) gk(player, rewa.keys, "daily keys");
   meta.dailyDay = day;
   meta.dailyStreak = streak;
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  audit("meta", "daily", player.name, `день ${streak + 1}: ${total}${reward.keys > 0 ? ` +${reward.keys} ключей` : ""}`);
+  md3(player.id);
+  audit("meta", "daily", player.name, `день ${streak + 1}: ${total}${rewa.keys > 0 ? ` +${rewa.keys} ключей` : ""}`);
   return {
     ok: true,
     key: "daily.claimed",
-    params: { day: streak + 1, coins: total, bonus, keysText: reward.keys > 0 ? t(player, "daily.keys", { keys: reward.keys }) : "" },
+    params: { day: streak + 1, coins: total, bonus, keysText: rewa.keys > 0 ? t(player, "daily.keys", { keys: rewa.keys }) : "" },
   };
 };
 
-export const questLines = (player: Player): string[] => {
+export const ql2 = (player: Player): string[] => {
   const meta = metaOf(player);
   const lines: string[] = [];
-  for (const quest of QUESTS) {
-    const progress = clamp(meta.quests[quest.id] ?? 0, 0, quest.target);
-    const claimed = meta.claimedQuests[quest.id] !== undefined;
+  for (const ques2 of ques) {
+    const progress = clam2(meta.quests[ques2.id] ?? 0, 0, ques2.target);
+    const clai = meta.claimedQuests[ques2.id] !== undefined;
     lines.push(
       t(player, "quest.line", {
-        mark: claimed ? "✓" : progress >= quest.target ? "→" : "•",
-        label: quest.label,
+        mark: clai ? "✓" : progress >= ques2.target ? "→" : "•",
+        label: ques2.label,
         progress,
-        target: quest.target,
-        coins: quest.coins,
-        keys: quest.keys > 0 ? `+${quest.keys}` : "",
+        target: ques2.target,
+        coins: ques2.coins,
+        keys: ques2.keys > 0 ? `+${ques2.keys}` : "",
       }),
     );
   }
   return lines;
 };
 
-export const claimQuest = (player: Player, questId: string): ProgressResult => {
-  const quest = QUESTS.find((row) => row.id === questId);
-  if (!quest) return { ok: false, key: "quest.unknown" };
+export const cq5 = (player: Player, qi2: string): pr2 => {
+  const ques2 = ques.find((row) => row.id === qi2);
+  if (!ques2) return { ok: false, key: "quest.unknown" };
   const meta = metaOf(player);
-  if (meta.claimedQuests[quest.id] !== undefined) return { ok: false, key: "quest.claimed" };
-  if ((meta.quests[quest.id] ?? 0) < quest.target) {
-    return { ok: false, key: "quest.progress", params: { have: meta.quests[quest.id] ?? 0, need: quest.target } };
+  if (meta.claimedQuests[ques2.id] !== undefined) return { ok: false, key: "quest.claimed" };
+  if ((meta.quests[ques2.id] ?? 0) < ques2.target) {
+    return { ok: false, key: "quest.progress", params: { have: meta.quests[ques2.id] ?? 0, need: ques2.target } };
   }
-  const result = mint(player, quest.coins, `quest ${quest.id}`);
+  const result = mint(player, ques2.coins, `quest ${ques2.id}`);
   if (!result.ok) return { ok: false, key: result.key, params: result.params };
-  if (quest.keys > 0) grantKeys(player, quest.keys, `quest ${quest.id}`);
-  meta.claimedQuests[quest.id] = Date.now();
+  if (ques2.keys > 0) gk(player, ques2.keys, `quest ${ques2.id}`);
+  meta.claimedQuests[ques2.id] = Date.now();
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  audit("meta", "quest", player.name, `${quest.id}: ${quest.coins}${quest.keys > 0 ? ` +${quest.keys}` : ""}`);
+  md3(player.id);
+  audit("meta", "quest", player.name, `${ques2.id}: ${ques2.coins}${ques2.keys > 0 ? ` +${ques2.keys}` : ""}`);
   return {
     ok: true,
     key: "quest.done",
-    params: { label: quest.label, coins: quest.coins, keysText: quest.keys > 0 ? t(player, "daily.keys", { keys: quest.keys }) : "" },
+    params: { label: ques2.label, coins: ques2.coins, keysText: ques2.keys > 0 ? t(player, "daily.keys", { keys: ques2.keys }) : "" },
   };
 };
 
-export const streakDecay = (): void => {
+export const sd = (): void => {
   const now = Date.now();
-  let changed = false;
+  let chan = false;
   for (const player of world.getAllPlayers()) {
     const meta = metaOf(player);
     if (meta.streak <= 0) continue;
     if (now - meta.streakAt < 30 * 60 * 1000) continue;
     meta.streak = 0;
     meta.updatedAt = now;
-    markDirty(player.id);
-    updateTopRow(player);
-    changed = true;
+    md3(player.id);
+    utr(player);
+    chan = true;
   }
-  if (changed) persistTop();
+  if (chan) pt();
 };
 
-export const leaderboardLines = (player: Player, kind: "kills" | "coins" | "points"): string[] => {
+export const ll = (player: Player, kind: "kills" | "coins" | "points"): string[] => {
   const rows = Object.values(top);
   for (const online of world.getAllPlayers()) {
     const meta = metaOf(online);
-    const existing = rows.find((row) => row.id === online.id);
-    if (existing) {
-      existing.coins = meta.coins;
-      existing.name = online.name;
+    const exis = rows.find((row) => row.id === online.id);
+    if (exis) {
+      exis.coins = meta.coins;
+      exis.name = online.name;
     } else {
       rows.push({ id: online.id, name: online.name, kills: meta.pvpKills, deaths: meta.pvpDeaths, coins: meta.coins, points: meta.streakBest, streak: meta.streak, clan: "" });
     }
   }
-  const sorted = rows
+  const sort2 = rows
     .slice()
     .filter((row) => (kind === "coins" ? row.coins > 0 : true))
-    .sort((left, right) => (kind === "coins" ? right.coins - left.coins : kind === "points" ? right.points - left.points : right.kills - left.kills))
-    .slice(0, LEADERBOARD.rows);
-  if (sorted.length === 0) return ["пусто"];
+    .sort((left, righ) => (kind === "coins" ? righ.coins - left.coins : kind === "points" ? righ.points - left.points : righ.kills - left.kills))
+    .slice(0, lead.rows);
+  if (sort2.length === 0) return ["пусто"];
   const self = player ? player.id : "";
-  return sorted.map((row, position) => {
+  return sort2.map((row, posi) => {
     const value = kind === "coins" ? row.coins : kind === "points" ? row.points : row.kills;
     const clan = row.clan.length > 0 ? ` [${row.clan}]` : "";
-    return `${position + 1}. ${row.name === self ? "§e" : "§f"}${row.name}${clan}: ${value}${row.name === self ? " §7(ты)" : ""}`;
+    return `${posi + 1}. ${row.name === self ? "§e" : "§f"}${row.name}${clan}: ${value}${row.name === self ? " §7(ты)" : ""}`;
   });
 };
 
-export const progressSummary = (player: Player): string[] => {
+export const ps = (player: Player): string[] => {
   const meta = metaOf(player);
-  const state = dailyState(player);
+  const state = ds3(player);
   const lines = [
     t(player, "prog.summary", { pulls: meta.casePulls, streak: meta.streak, best: meta.streakBest, kills: meta.pvpKills }),
     t(player, "daily.line", {
       state: t(player, state.ready ? "daily.ready" : "daily.done"),
       streak: meta.dailyStreak,
-      bonus: Math.min(state.streak, DAILY.streakMax) * DAILY.streakBonus,
+      bonus: Math.min(state.streak, dail.streakMax) * dail.streakBonus,
     }),
   ];
-  lines.push(...questLines(player));
+  lines.push(...ql2(player));
   return lines;
 };
 
-export const flushProgress = (): void => {
-  for (const player of world.getAllPlayers()) updateTopRow(player);
-  persistTop();
+export const fp2 = (): void => {
+  for (const player of world.getAllPlayers()) utr(player);
+  pt();
 };

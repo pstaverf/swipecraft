@@ -1,33 +1,28 @@
 import { Player } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
-import { getLang, setLang, t } from "../kernel/i18n";
-import { formatDuration } from "../kernel/util";
-import { getProfile, saveProfile } from "../meta/profiles";
-import { randomTeleport } from "../world/rtp";
-import { openQuarry, openTotems } from "./world";
-import { openAdminPanel } from "./admin";
-import { openWallet } from "./economy";
-import { openMarket } from "./market";
-import { openCases } from "./cases";
-import { openClan } from "./clans";
-import { openProgress } from "./progress";
-import { openDonate } from "./donations";
-import { openCosmetics, openReferral } from "./referrals";
-import { openRanks } from "./ranks";
+import { sra } from "../kernel/guard";
+import { gl5, sl2, t } from "../kernel/i18n";
+import { fd2 } from "../kernel/util";
+import { gp2, sp } from "../meta/profiles";
+import { rt } from "../world/rtp";
+import { oq, ot } from "./world";
+import { oap } from "./admin";
+import { ow } from "./economy";
+import { om3 } from "./market";
+import { oc5 } from "./cases";
+import { oc7 } from "./clans";
+import { op2 } from "./progress";
+import { od } from "./donations";
+import { oc, or2 } from "./referrals";
+import { or5 } from "./ranks";
 import "./messages";
 
-export const isAdmin = (player: Player): boolean => player.hasTag("admin");
+export const ia3 = (player: Player): boolean => player.hasTag("admin");
 
-type MenuAction = "quarry" | "totems" | "wallet" | "ranks" | "market" | "cases" | "clan" | "progress" | "donate" | "cosmetics" | "ref" | "rtp" | "rules" | "stats" | "lang" | "admin" | "close";
-type MenuEntry = { readonly key: string; readonly action: MenuAction };
+type ma2 = "quarry" | "totems" | "wallet" | "ranks" | "market" | "cases" | "clan" | "progress" | "donate" | "cosmetics" | "ref" | "rtp" | "rules" | "stats" | "lang" | "admin" | "close";
+type me4 = { readonly key: string; readonly action: ma2 };
 
-/**
- * Один список вместо двух параллельных: подписи кнопок и действия выводятся из
- * `MENU_ENTRIES`, поэтому «менее/более чем на единицу разъехавшееся меню» нельзя ни
- * добавить, ни потерять при правке. Порядок здесь = порядок кнопок на экране.
- */
-const MENU_ENTRIES: readonly MenuEntry[] = [
+const me2: readonly me4[] = [
   { key: "ui.wallet", action: "wallet" },
   { key: "ui.market", action: "market" },
   { key: "ui.cases", action: "cases" },
@@ -44,12 +39,12 @@ const MENU_ENTRIES: readonly MenuEntry[] = [
   { key: "menu.stats", action: "stats" },
   { key: "menu.lang", action: "lang" },
 ];
-const ADMIN_ENTRY: MenuEntry = { key: "menu.admin", action: "admin" };
-const CLOSE_ENTRY: MenuEntry = { key: "menu.close", action: "close" };
+const ae3: me4 = { key: "menu.admin", action: "admin" };
+const ce4: me4 = { key: "menu.close", action: "close" };
 
-export const openMenu = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:menu", async () => {
-    const entries = [...MENU_ENTRIES, ...(isAdmin(player) ? [ADMIN_ENTRY] : []), CLOSE_ENTRY];
+export const om4 = async (player: Player): Promise<void> => {
+  await sra("ui:menu", async () => {
+    const entries = [...me2, ...(ia3(player) ? [ae3] : []), ce4];
     const form = new ActionFormData().title(t(player, "menu.title")).body(t(player, "menu.body"));
     for (const entry of entries) form.button(t(player, entry.key));
 
@@ -58,40 +53,40 @@ export const openMenu = async (player: Player): Promise<void> => {
 
     switch (entries[response.selection]?.action) {
       case "quarry":
-        await openQuarry(player);
+        await oq(player);
         return;
       case "totems":
-        await openTotems(player);
+        await ot(player);
         return;
       case "wallet":
-        await openWallet(player);
+        await ow(player);
         return;
       case "market":
-        await openMarket(player);
+        await om3(player);
         return;
       case "cases":
-        await openCases(player);
+        await oc5(player);
         return;
       case "clan":
-        await openClan(player);
+        await oc7(player);
         return;
       case "progress":
-        await openProgress(player);
+        await op2(player);
         return;
       case "donate":
-        await openDonate(player);
+        await od(player);
         return;
       case "cosmetics":
-        await openCosmetics(player);
+        await oc(player);
         return;
       case "ranks":
-        await openRanks(player);
+        await or5(player);
         return;
       case "ref":
-        await openReferral(player);
+        await or2(player);
         return;
       case "rtp": {
-        const result = randomTeleport(player);
+        const result = rt(player);
         player.sendMessage(result.message);
         return;
       }
@@ -99,29 +94,29 @@ export const openMenu = async (player: Player): Promise<void> => {
         player.sendMessage(t(player, "rules.text"));
         return;
       case "stats": {
-        const profile = getProfile(player);
+        const prof = gp2(player);
         player.sendMessage(
           t(player, "stats.text", {
-            kills: profile.kills,
-            deaths: profile.deaths,
-            time: formatDuration(profile.playSeconds * 1000),
-            score: profile.acScore,
+            kills: prof.kills,
+            deaths: prof.deaths,
+            time: fd2(prof.playSeconds * 1000),
+            score: prof.acScore,
           }),
         );
-        if (profile.mobile) player.sendMessage(t(player, "stats.mobile"));
+        if (prof.mobile) player.sendMessage(t(player, "stats.mobile"));
         return;
       }
       case "lang": {
-        const next = getLang(player.id) === "ru" ? "en" : "ru";
-        setLang(player.id, next);
-        const profile = getProfile(player);
-        profile.lang = next;
-        saveProfile(player);
+        const next = gl5(player.id) === "ru" ? "en" : "ru";
+        sl2(player.id, next);
+        const prof = gp2(player);
+        prof.lang = next;
+        sp(player);
         player.sendMessage(next === "ru" ? "Язык: русский" : "Language: English");
         return;
       }
       case "admin":
-        await openAdminPanel(player);
+        await oap(player);
         return;
       default:
         return;

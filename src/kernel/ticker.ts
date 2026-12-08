@@ -1,5 +1,5 @@
 import { system } from "@minecraft/server";
-import { safeRun } from "./guard";
+import { sr8 } from "./guard";
 import { log } from "./logger";
 
 interface Task {
@@ -12,21 +12,21 @@ interface Task {
   disabled: boolean;
 }
 
-const tasks: Task[] = [];
+const task2: Task[] = [];
 let running = false;
-let intervalId: number | undefined;
+let ii: number | undefined;
 let ticks = 0;
 
 const now = (): number => Date.now();
 
-export const registerTask = (name: string, intervalTicks: number, budgetMs: number, fn: () => void): void => {
-  if (tasks.some((task) => task.name === name)) {
+export const rt2 = (name: string, it: number, budgetMs: number, fn: () => void): void => {
+  if (task2.some((task) => task.name === name)) {
     log.warn("ticker", `задача ${name} уже зарегистрирована`);
     return;
   }
-  tasks.push({
+  task2.push({
     name,
-    interval: Math.max(1, Math.floor(intervalTicks)),
+    interval: Math.max(1, Math.floor(it)),
     budgetMs,
     fn,
     nextRun: ticks + 1,
@@ -35,19 +35,19 @@ export const registerTask = (name: string, intervalTicks: number, budgetMs: numb
   });
 };
 
-const runTasks = (): void => {
+const rt8 = (): void => {
   ticks += 1;
-  for (const task of tasks) {
+  for (const task of task2) {
     if (task.disabled || ticks < task.nextRun) continue;
-    const started = now();
-    safeRun(`ticker:${task.name}`, task.fn);
-    const spent = now() - started;
-    if (spent > task.budgetMs) {
+    const star = now();
+    sr8(`ticker:${task.name}`, task.fn);
+    const spen2 = now() - star;
+    if (spen2 > task.budgetMs) {
       task.slow += 1;
       if (task.slow >= 3 && task.interval < 200) {
         task.interval *= 2;
         task.slow = 0;
-        log.warn("ticker", `задача ${task.name} тормозит (${spent}мс), интервал увеличен до ${task.interval} тиков`);
+        log.warn("ticker", `задача ${task.name} тормозит (${spen2}мс), интервал увеличен до ${task.interval} тиков`);
       }
     } else if (task.slow > 0) {
       task.slow -= 1;
@@ -56,36 +56,36 @@ const runTasks = (): void => {
   }
 };
 
-export const startTicker = (): void => {
+export const st5 = (): void => {
   if (running) return;
   running = true;
-  intervalId = system.runInterval(runTasks, 1);
-  log.info("ticker", `запущен, задач: ${tasks.length}`);
+  ii = system.runInterval(rt8, 1);
+  log.info("ticker", `запущен, задач: ${task2.length}`);
 };
 
-export const stopTicker = (): void => {
-  if (intervalId !== undefined) system.clearRun(intervalId);
-  intervalId = undefined;
+export const st8 = (): void => {
+  if (ii !== undefined) system.clearRun(ii);
+  ii = undefined;
   running = false;
 };
 
-export const disableTask = (name: string): boolean => {
-  const task = tasks.find((item) => item.name === name);
+export const dt2 = (name: string): boolean => {
+  const task = task2.find((item) => item.name === name);
   if (!task) return false;
   task.disabled = true;
   return true;
 };
 
-export const enableTask = (name: string): boolean => {
-  const task = tasks.find((item) => item.name === name);
+export const et3 = (name: string): boolean => {
+  const task = task2.find((item) => item.name === name);
   if (!task) return false;
   task.disabled = false;
   task.nextRun = ticks + 1;
   return true;
 };
 
-export const tickerReport = (): string[] =>
-  tasks.map(
+export const tr2 = (): string[] =>
+  task2.map(
     (task) =>
       `${task.name}: interval=${task.interval} ${task.disabled ? "disabled" : "active"}${task.slow > 0 ? ` slow=${task.slow}` : ""}`,
   );

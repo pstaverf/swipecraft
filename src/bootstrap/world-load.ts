@@ -1,65 +1,63 @@
 import { world } from "@minecraft/server";
 import { log } from "../kernel/logger";
-import { registerTask, startTicker } from "../kernel/ticker";
-import { forgetPlayer, registerProfileTasks, saveProfile } from "../meta/profiles";
-import { initAntiDupe } from "../security/antidupe";
-import { initAnticheat, resetState } from "../security/anticheat";
-import { flushAudit, initAudit } from "../security/audit";
-import { initEvents } from "../events/manager";
-import { initMeta } from "../meta/index";
-import { initBorder } from "../world/border";
-import { flushQuarries, initQuarry } from "../world/quarry";
-import { flushTotems, initTotems, savePlayer } from "../world/totems";
-import { safeRun } from "../kernel/guard";
+import { rt2, st5 } from "../kernel/ticker";
+import { fp3, rpt, sp } from "../meta/profiles";
+import { iad } from "../security/antidupe";
+import { ia, resetState } from "../security/anticheat";
+import { fa2, ia2 } from "../security/audit";
+import { ie2 } from "../events/manager";
+import { im } from "../meta/index";
+import { ib2 } from "../world/border";
+import { fq, iq } from "../world/quarry";
+import { ft, it2, savePlayer } from "../world/totems";
+import { sr8 } from "../kernel/guard";
 import { Player } from "@minecraft/server";
-import { initSpawnBuild, isSpawnMenuBlock } from "../world/spawnbuild";
-import { openMenu } from "../ui/menu";
-import { forgetHud, registerHudTasks } from "../ui/hud";
-import { initLimits } from "../world/limits";
-import { applyWorldRules } from "../world/rules";
-import { getSeason, initSeason } from "../world/season";
-import { initSpawn } from "../world/spawn";
+import { isb, ismb } from "../world/spawnbuild";
+import { om4 } from "../ui/menu";
+import { fh, rht } from "../ui/hud";
+import { il2 } from "../world/limits";
+import { awr } from "../world/rules";
+import { gs3, is3 } from "../world/season";
+import { is4 } from "../world/spawn";
 
-let booted = false;
+let boot2 = false;
 
 const boot = (): void => {
-  if (booted) return;
-  booted = true;
+  if (boot2) return;
+  boot2 = true;
   log.info("boot", "инициализация Swipecraft");
 
-  initAudit();
-  applyWorldRules();
-  initSeason();
-  initBorder();
-  initSpawn();
-  initLimits();
-  initSpawnBuild(getSeason().index);
-  initQuarry(getSeason().index);
-  initTotems(getSeason().index);
-  initAntiDupe();
-  initAnticheat();
-  initMeta();
-  initEvents();
+  ia2();
+  awr();
+  is3();
+  ib2();
+  is4();
+  il2();
+  isb(gs3().index);
+  iq(gs3().index);
+  it2(gs3().index);
+  iad();
+  ia();
+  im();
+  ie2();
 
-  // алтарь спавна: тот же blueprint, что строит площадь, даёт игроку вход в меню без чата
-  world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
-    if (!isSpawnMenuBlock(event.block)) return;
+    world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
+    if (!ismb(event.block)) return;
     event.cancel = true;
     const player = event.player;
-    void openMenu(player);
+    void om4(player);
   });
 
-  // спасение тотемом = отмена смертельного урона: после entityDie возвращать игрока уже нечем
-  world.beforeEvents.entityHurt.subscribe((event) => {
+    world.beforeEvents.entityHurt.subscribe((event) => {
     if (!(event.hurtEntity instanceof Player)) return;
-    safeRun("totems", () => savePlayer(event.hurtEntity as Player, event));
+    sr8("totems", () => savePlayer(event.hurtEntity as Player, event));
   });
 
-  registerProfileTasks(registerTask);
-  registerHudTasks(registerTask);
-  registerTask("audit-flush", 600, 10, flushAudit);
+  rpt(rt2);
+  rht(rt2);
+  rt2("audit-flush", 600, 10, fa2);
 
-  startTicker();
+  st5();
   log.info("boot", "готово");
 };
 
@@ -69,22 +67,21 @@ world.afterEvents.worldLoad.subscribe(() => {
 
 world.beforeEvents.playerLeave.subscribe((event) => {
   try {
-    saveProfile(event.player);
+    sp(event.player);
   } catch (error) {
     log.error("profiles", `сейв при выходе: ${String(error)}`);
   }
 });
 
 world.afterEvents.playerLeave.subscribe((event) => {
-  forgetPlayer(event.playerId);
-  forgetHud(event.playerId);
+  fp3(event.playerId);
+  fh(event.playerId);
   resetState(event.playerId);
-  flushAudit();
-  // карьер всё равно встанет на паузе (копаем только онлайн), но добычу терять нельзя
-  flushQuarries();
-  flushTotems();
+  fa2();
+    fq();
+  ft();
 });
 
 world.afterEvents.playerJoin.subscribe(() => {
-  if (!booted) boot();
+  if (!boot2) boot();
 });

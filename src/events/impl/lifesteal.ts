@@ -1,58 +1,58 @@
 import { Entity, Player, world } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { registerTask } from "../../kernel/ticker";
-import { getMeta, markDirty } from "../../meta/balances";
+import { rt2 } from "../../kernel/ticker";
+import { gm2, md3 } from "../../meta/balances";
 import { metaOf } from "../../meta/economy";
-import { announce, announceTo, soundAll, titleAll } from "../api";
-import { EVENTS } from "../config";
-import type { ActiveEvent, EventHandler, FinishReason } from "../types";
+import { anno2, at2, sa2, ta } from "../api";
+import { even } from "../config";
+import type { ae2, eh, fr2 } from "../types";
 
-const CONFIG = EVENTS.lifesteal;
+const conf3 = even.lifesteal;
 
-export const lifestealCapHp = (hearts: number): number =>
-  Math.max(CONFIG.floorHp, CONFIG.baseHp + hearts * CONFIG.heartsToHp);
+export const lch = (hearts: number): number =>
+  Math.max(conf3.floorHp, conf3.baseHp + hearts * conf3.heartsToHp);
 
-export const lifestealMaxHp = (hearts: number): number =>
-  hearts > 0 ? CONFIG.baseHp + hearts * CONFIG.heartsToHp : CONFIG.baseHp;
+export const lmh3 = (hearts: number): number =>
+  hearts > 0 ? conf3.baseHp + hearts * conf3.heartsToHp : conf3.baseHp;
 
-const heartsOf = (player: Player): number => metaOf(player).hearts;
+const ho2 = (player: Player): number => metaOf(player).hearts;
 
-const heartsOfId = (playerId: string): number => getMeta(playerId, "").hearts;
+const hoi = (playerId: string): number => gm2(playerId, "").hearts;
 
-const effectSeconds = (active?: ActiveEvent): number => {
-  if (!active) return CONFIG.effectRefreshMs / 1000 + 30;
+const es2 = (active?: ae2): number => {
+  if (!active) return conf3.effectRefreshMs / 1000 + 30;
   return Math.max(30, Math.round((active.endsAt - Date.now()) / 1000) + 15);
 };
 
-const applyTo = (player: Player, active?: ActiveEvent): void => {
-  const hearts = heartsOf(player);
+const at5 = (player: Player, active?: ae2): void => {
+  const hearts = ho2(player);
   try {
     player.removeEffect("health_boost");
     if (hearts > 0) {
-      player.addEffect("health_boost", effectSeconds(active), {
-        amplifier: Math.min(CONFIG.maxLevel, hearts) - 1,
+      player.addEffect("health_boost", es2(active), {
+        amplifier: Math.min(conf3.maxLevel, hearts) - 1,
         showParticles: false,
       });
     }
-    const health = player.getComponent("minecraft:health");
-    if (!health) return;
-    const cap = lifestealCapHp(hearts);
-    if (hearts < 0 && health.currentValue > cap) {
-      const excess = health.currentValue - cap;
-      if (excess > 0) player.applyDamage(excess);
+    const heal2 = player.getComponent("minecraft:health");
+    if (!heal2) return;
+    const cap = lch(hearts);
+    if (hearts < 0 && heal2.currentValue > cap) {
+      const exce = heal2.currentValue - cap;
+      if (exce > 0) player.applyDamage(exce);
     }
   } catch (error) {
     log.debug("events:lifesteal", `применение: ${String(error)}`);
   }
 };
 
-const setHearts = (player: Player, value: number): number => {
+const sh = (player: Player, value: number): number => {
   const meta = metaOf(player);
-  const clamped = Math.max(CONFIG.minLevel, Math.min(CONFIG.maxLevel, value));
-  meta.hearts = clamped;
+  const clam = Math.max(conf3.minLevel, Math.min(conf3.maxLevel, value));
+  meta.hearts = clam;
   meta.updatedAt = Date.now();
-  markDirty(player.id);
-  return clamped;
+  md3(player.id);
+  return clam;
 };
 
 const heal = (player: Player, amount: number): void => {
@@ -63,114 +63,114 @@ const heal = (player: Player, amount: number): void => {
   }
 };
 
-const steal = (killer: Player, victim: Player, active: ActiveEvent): void => {
-  const killerLevel = setHearts(killer, heartsOf(killer) + 1);
-  const victimLevel = setHearts(victim, heartsOf(victim) - 1);
-  applyTo(killer, active);
-  heal(killer, CONFIG.heartsToHp);
-  announce("ev.lifesteal.steal", {
+const stea = (killer: Player, victim: Player, active: ae2): void => {
+  const kl = sh(killer, ho2(killer) + 1);
+  const vl = sh(victim, ho2(victim) - 1);
+  at5(killer, active);
+  heal(killer, conf3.heartsToHp);
+  anno2("ev.lifesteal.steal", {
     killer: killer.name,
     victim: victim.name,
-    level: killerLevel,
-    max: CONFIG.maxLevel,
-    hp: lifestealCapHp(killerLevel),
+    level: kl,
+    max: conf3.maxLevel,
+    hp: lch(kl),
   });
-  announceTo(killer, "ev.lifesteal.gain", { level: killerLevel, max: CONFIG.maxLevel });
-  announceTo(victim, "ev.lifesteal.lose", { level: victimLevel, hp: lifestealCapHp(victimLevel) });
-  soundAll(CONFIG.soundSteal, 1.3);
+  at2(killer, "ev.lifesteal.gain", { level: kl, max: conf3.maxLevel });
+  at2(victim, "ev.lifesteal.lose", { level: vl, hp: lch(vl) });
+  sa2(conf3.soundSteal, 1.3);
 };
 
-const diePenalty = (victim: Player, active: ActiveEvent): void => {
-  const level = setHearts(victim, heartsOf(victim) - 1);
-  applyTo(victim, active);
-  announceTo(victim, "ev.lifesteal.death", { level, hp: lifestealCapHp(level) });
+const dp2 = (victim: Player, active: ae2): void => {
+  const level = sh(victim, ho2(victim) - 1);
+  at5(victim, active);
+  at2(victim, "ev.lifesteal.death", { level, hp: lch(level) });
 };
 
-let guardRegistered = false;
+let gr = false;
 
-export const initLifestealGuard = (): void => {
-  if (guardRegistered) return;
-  guardRegistered = true;
-  registerTask("lifesteal-guard", CONFIG.guardTicks, 4, () => {
+export const ilg = (): void => {
+  if (gr) return;
+  gr = true;
+  rt2("lifesteal-guard", conf3.guardTicks, 4, () => {
     for (const player of world.getAllPlayers()) {
-      if (heartsOfId(player.id) === 0) continue;
-      applyTo(player, undefined);
+      if (hoi(player.id) === 0) continue;
+      at5(player, undefined);
     }
   });
-  log.info("events:lifesteal", `страж сердец: каждые ${CONFIG.guardTicks} тиков`);
+  log.info("events:lifesteal", `страж сердец: каждые ${conf3.guardTicks} тиков`);
 };
 
-export const lifestealEvent: EventHandler = {
+export const le: eh = {
   id: "lifesteal",
-  minPlayers: CONFIG.minPlayers,
-  defaultDurationMs: CONFIG.durationMs,
+  minPlayers: conf3.minPlayers,
+  defaultDurationMs: conf3.durationMs,
 
-  start(active: ActiveEvent): void {
+  start(active: ae2): void {
     for (const player of world.getAllPlayers()) {
-      setHearts(player, 0);
-      applyTo(player, active);
+      sh(player, 0);
+      at5(player, active);
     }
     active.data.lastRefreshAt = Date.now();
-    titleAll("ev.lifesteal.title", undefined, "ev.lifesteal.subtitle");
-    announce("ev.lifesteal.announce", {
-      minutes: Math.round(CONFIG.durationMs / 60_000),
-      max: CONFIG.maxLevel,
-      min: CONFIG.minLevel,
-      hpPlus: lifestealCapHp(CONFIG.maxLevel),
-      floor: CONFIG.floorHp,
+    ta("ev.lifesteal.title", undefined, "ev.lifesteal.subtitle");
+    anno2("ev.lifesteal.announce", {
+      minutes: Math.round(conf3.durationMs / 60_000),
+      max: conf3.maxLevel,
+      min: conf3.minLevel,
+      hpPlus: lch(conf3.maxLevel),
+      floor: conf3.floorHp,
     });
   },
 
-  resume(active: ActiveEvent): void {
-    for (const player of world.getAllPlayers()) applyTo(player, active);
+  resume(active: ae2): void {
+    for (const player of world.getAllPlayers()) at5(player, active);
     active.data.lastRefreshAt = Date.now();
-    announce("ev.lifesteal.resume", { max: CONFIG.maxLevel });
+    anno2("ev.lifesteal.resume", { max: conf3.maxLevel });
   },
 
-  tick(active: ActiveEvent, now: number): void {
-    if (now - numRefresh(active) < CONFIG.effectRefreshMs) return;
+  tick(active: ae2, now: number): void {
+    if (now - nr2(active) < conf3.effectRefreshMs) return;
     active.data.lastRefreshAt = now;
-    for (const player of world.getAllPlayers()) applyTo(player, active);
+    for (const player of world.getAllPlayers()) at5(player, active);
   },
 
-  onEntityDie(active: ActiveEvent, entity: Entity, killer: Player | undefined): void {
+  onEntityDie(active: ae2, entity: Entity, killer: Player | undefined): void {
     if (!(entity instanceof Player)) return;
     const victim = entity;
     if (killer && killer.id !== victim.id) {
-      steal(killer, victim, active);
+      stea(killer, victim, active);
       return;
     }
-    diePenalty(victim, active);
+    dp2(victim, active);
   },
 
-  finish(active: ActiveEvent, reason: FinishReason): void {
+  finish(active: ae2, reason: fr2): void {
     for (const player of world.getAllPlayers()) {
       try {
         player.removeEffect("health_boost");
       } catch {
         continue;
       }
-      if (!CONFIG.keepBetweenEvents) setHearts(player, 0);
-      if (heartsOf(player) < 0) {
+      if (!conf3.keepBetweenEvents) sh(player, 0);
+      if (ho2(player) < 0) {
         try {
-          const health = player.getComponent("minecraft:health");
-          const cap = lifestealCapHp(heartsOf(player));
-          if (health && health.currentValue > cap) player.applyDamage(health.currentValue - cap);
+          const heal2 = player.getComponent("minecraft:health");
+          const cap = lch(ho2(player));
+          if (heal2 && heal2.currentValue > cap) player.applyDamage(heal2.currentValue - cap);
         } catch {
           continue;
         }
       }
-      if (heartsOf(player) !== 0) {
-        announceTo(player, "ev.lifesteal.kept", { level: heartsOf(player), hp: lifestealCapHp(heartsOf(player)) });
+      if (ho2(player) !== 0) {
+        at2(player, "ev.lifesteal.kept", { level: ho2(player), hp: lch(ho2(player)) });
       }
     }
     if (reason === "timeout" || reason === "completed" || reason === "manual") {
-      titleAll("ev.lifesteal.end", undefined);
+      ta("ev.lifesteal.end", undefined);
     }
   },
 };
 
-const numRefresh = (active: ActiveEvent): number => {
+const nr2 = (active: ae2): number => {
   const value = active.data.lastRefreshAt;
   return typeof value === "number" ? value : 0;
 };

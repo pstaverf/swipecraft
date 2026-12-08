@@ -1,58 +1,58 @@
 import { Entity, ItemStack, Player, Vector3 } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { announce, soundAll, titleAll } from "../api";
-import { EVENTS } from "../config";
-import { giveStacks } from "../loot";
-import type { ActiveEvent, EventHandler, FinishReason } from "../types";
+import { anno2, sa2, ta } from "../api";
+import { even } from "../config";
+import { gs } from "../loot";
+import type { ae2, eh, fr2 } from "../types";
 
-const CONFIG = EVENTS.doubleloot;
+const conf3 = even.doubleloot;
 
-export const doublelootEvent: EventHandler = {
+export const de: eh = {
   id: "doubleloot",
-  minPlayers: CONFIG.minPlayers,
-  defaultDurationMs: CONFIG.durationMs,
+  minPlayers: conf3.minPlayers,
+  defaultDurationMs: conf3.durationMs,
 
-  start(active: ActiveEvent): void {
+  start(active: ae2): void {
     active.data.bonusItems = 0;
-    titleAll("ev.double.title", undefined, "ev.double.subtitle");
-    soundAll("random.orb", 1.1);
-    announce("ev.double.announce", { minutes: Math.round(CONFIG.durationMs / 60_000) });
+    ta("ev.double.title", undefined, "ev.double.subtitle");
+    sa2("random.orb", 1.1);
+    anno2("ev.double.announce", { minutes: Math.round(conf3.durationMs / 60_000) });
   },
 
   tick(): void {
     return;
   },
 
-  onPlayerBreakBlock(active: ActiveEvent, player: Player, blockTypeId: string, location: Vector3): void {
-    const item = CONFIG.blockBonus[blockTypeId];
+  onPlayerBreakBlock(active: ae2, player: Player, bti: string, location: Vector3): void {
+    const item = conf3.blockBonus[bti];
     if (!item) return;
-    if (Math.random() > CONFIG.breakChance) return;
+    if (Math.random() > conf3.breakChance) return;
     try {
-      giveStacks(player, [new ItemStack(item, 1)]);
-      player.dimension.spawnXp(location, 2 * CONFIG.xpMultiplier);
+      gs(player, [new ItemStack(item, 1)]);
+      player.dimension.spawnXp(location, 2 * conf3.xpMultiplier);
       active.data.bonusItems = Number(active.data.bonusItems ?? 0) + 1;
     } catch (error) {
       log.error("events:double", `бонус ${item}: ${String(error)}`);
     }
   },
 
-  onEntityDie(active: ActiveEvent, entity: Entity, killer: Player | undefined): void {
+  onEntityDie(active: ae2, entity: Entity, killer: Player | undefined): void {
     if (!killer) return;
     if (entity instanceof Player) return;
-    if (Math.random() > CONFIG.mobChance) return;
+    if (Math.random() > conf3.mobChance) return;
     try {
-      giveStacks(killer, [new ItemStack(CONFIG.mobBonusItem, 1)]);
-      killer.dimension.spawnXp(entity.location, 3 * CONFIG.xpMultiplier);
+      gs(killer, [new ItemStack(conf3.mobBonusItem, 1)]);
+      killer.dimension.spawnXp(entity.location, 3 * conf3.xpMultiplier);
     } catch (error) {
       log.error("events:double", `моб-бонус: ${String(error)}`);
     }
   },
 
-  finish(active: ActiveEvent, reason: FinishReason): void {
+  finish(active: ae2, reason: fr2): void {
     if (reason === "timeout" || reason === "completed" || reason === "recover") {
-      titleAll("ev.double.end", undefined);
-      announce("ev.double.total", { count: Number(active.data.bonusItems ?? 0) });
+      ta("ev.double.end", undefined);
+      anno2("ev.double.total", { count: Number(active.data.bonusItems ?? 0) });
     }
-    soundAll("random.orb", 0.7);
+    sa2("random.orb", 0.7);
   },
 };

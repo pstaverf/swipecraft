@@ -1,85 +1,59 @@
 import { BlockPermutation, Player, Vector3, world } from "@minecraft/server";
-import { CONFIG, STORE_KEYS } from "../config";
+import { conf3, sk2 } from "../config";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { loadWorldJson, saveWorldJson } from "../kernel/store";
-import { registerTask } from "../kernel/ticker";
-import { audit, notifyAdmins } from "../security/audit";
-import { lobbySpawnPoint } from "./spawn";
-import type { SpawnBuildMode, SpawnBuildState } from "../types/domain";
+import { lwj, swj } from "../kernel/store";
+import { rt2 } from "../kernel/ticker";
+import { audit, na } from "../security/audit";
+import { lsp } from "./spawn";
+import type { sbm, sbs } from "../types/domain";
 
-/**
- * Сборщик спавна.
- *
- * Мир сезонный: после вайпа (`deploy/season-wipe.sh`) спавна нет как класса, а игрок
- * прилетает в сгенерированный рельеф. Поэтому площадь спавна описана blueprint'ом и
- * перестраивается скриптом — детерминированно, по одному и тому же плану, с бюджетом на
- * такт (755 ячеек — это не «зависание на минуту», а ~7 проходов по 120 блоков) и с
- * умением чинить дыры: проход сверяет ожидаемый блок с фактическим и пишет только то,
- * чего не хватает.
- *
- * Тот же blueprint — источник истины для «алтаря меню»: взаимодействие с центральным
- * золотым блоком открывает `/sw:menu`, поэтому игроку не нужно помнить команды.
- */
-
-const s = CONFIG.spawn;
-const lobby = CONFIG.lobby;
+const s = conf3.spawn;
+const lobby = conf3.lobby;
 const half = Math.floor(s.size / 2);
-const floorY = lobby.y - 1;
+const fy = lobby.y - 1;
 
-const FLOOR = "minecraft:polished_andesite";
+const floo = "minecraft:polished_andesite";
 const RIM = "minecraft:deepslate_bricks";
-const PILLAR = "minecraft:polished_deepslate";
+const pill = "minecraft:polished_deepslate";
 const LAMP = "minecraft:sea_lantern";
 const PATH = "minecraft:stone_bricks";
 const DAIS = "minecraft:polished_blackstone";
-const MENU_BLOCK = "minecraft:gold_block";
+const mb = "minecraft:gold_block";
 
-/**
- * Декор. Правила подбора такие: только блоки без обязательных состояний (у `BlockPermutation`
- * в blueprint'е нет состояний, а лестницы и двери без `facing_direction` легли бы «всё в одну
- * сторону») и только то, что есть в `MinecraftBlockTypes` проверяемой версии — стаб сверяет
- * каждый id, иначе «красивый спавн» превратился бы в «спавн с дырками».
- */
-const INLAY = "minecraft:deepslate_tiles";
+const inla = "minecraft:deepslate_tiles";
 const RAIL = "minecraft:iron_bars";
 const ARCH = "minecraft:stone_bricks";
-const COLD_LAMP = "minecraft:soul_lantern";
-const LANTERN = "minecraft:lantern";
-const WATER = "minecraft:water";
-const BASIN = "minecraft:polished_blackstone_bricks";
-const PLANTER = "minecraft:moss_block";
-const FLOWERS = [
+const cl9 = "minecraft:soul_lantern";
+const lant2 = "minecraft:lantern";
+const wate2 = "minecraft:water";
+const basi = "minecraft:polished_blackstone_bricks";
+const plan = "minecraft:moss_block";
+const flow2 = [
   "minecraft:poppy",
   "minecraft:oxeye_daisy",
   "minecraft:allium",
   "minecraft:cornflower",
   "minecraft:short_grass",
 ];
-/** Высота арок и столбов над плитой; лампы ставятся ровно над ними, чтобы было на чём стоять. */
-const ARCH_HEIGHT = 3;
-const GATE_HALF = 1;
+const ah = 3;
+const gh = 1;
 
-export interface BlueprintCell {
+export interface bc3 {
   x: number;
   y: number;
   z: number;
   typeId: string;
 }
 
-let cache: BlueprintCell[] | undefined;
+let cach2: bc3[] | undefined;
 
-export const spawnBlueprint = (): BlueprintCell[] => {
-  if (cache) return cache;
-  const cells: BlueprintCell[] = [];
+export const spawnBlueprint = (): bc3[] => {
+  if (cach2) return cach2;
+  const cells: bc3[] = [];
   const index = new Map<string, number>();
 
-  /**
-   * Последняя запись выигрывает. Декор дорисовывается поверх плиты, и если бы на одну клетку
-   * пришлось две записи, `sameBlock` вечно видел бы расхождение: починка перестраивала бы
-   * площадь по кругу, а «красивый спавн» превратился бы в вечную стройку.
-   */
-  const push = (x: number, y: number, z: number, typeId: string): void => {
+    const push = (x: number, y: number, z: number, typeId: string): void => {
     const key = `${x}:${y}:${z}`;
     const at = index.get(key);
     if (at === undefined) {
@@ -90,10 +64,9 @@ export const spawnBlueprint = (): BlueprintCell[] => {
     cells[at] = { x, y, z, typeId };
   };
 
-  /** Клетка на расстоянии `along` от центра по направлению (ax, az) и `side` вбок. */
-  const edge = (ax: number, az: number, along: number, side: number): [number, number] => [
-    lobby.x + ax * along - az * side,
-    lobby.z + az * along + ax * side,
+    const edge = (ax: number, az: number, alon: number, side: number): [number, number] => [
+    lobby.x + ax * alon - az * side,
+    lobby.z + az * alon + ax * side,
   ];
   const AXES = [
     [1, 0],
@@ -102,194 +75,163 @@ export const spawnBlueprint = (): BlueprintCell[] => {
     [0, -1],
   ] as const;
 
-  // 1. плита: шахматная кладка — самый дешёвый способ перестать выглядеть «площадкой из ванили»
-  for (let dx = -half; dx <= half; dx += 1) {
+    for (let dx = -half; dx <= half; dx += 1) {
     for (let dz = -half; dz <= half; dz += 1) {
       const rim = Math.abs(dx) === half || Math.abs(dz) === half;
-      const light = (Math.abs(dx) + Math.abs(dz)) % 2 === 0;
-      push(lobby.x + dx, floorY, lobby.z + dz, rim ? RIM : light ? FLOOR : INLAY);
+      const ligh = (Math.abs(dx) + Math.abs(dz)) % 2 === 0;
+      push(lobby.x + dx, fy, lobby.z + dz, rim ? RIM : ligh ? floo : inla);
     }
   }
 
-  // 2. ограда по внутреннему краю с четырьмя проёмами ровно там, где дорожки
-  for (let dx = -half + 1; dx <= half - 1; dx += 1) {
+    for (let dx = -half + 1; dx <= half - 1; dx += 1) {
     for (let dz = -half + 1; dz <= half - 1; dz += 1) {
-      const onRim = Math.abs(dx) === half - 1 || Math.abs(dz) === half - 1;
-      if (!onRim) continue;
+      const or6 = Math.abs(dx) === half - 1 || Math.abs(dz) === half - 1;
+      if (!or6) continue;
       const gate =
-        (dx === 0 && Math.abs(dz) >= half - 1 - GATE_HALF) || (dz === 0 && Math.abs(dx) >= half - 1 - GATE_HALF);
+        (dx === 0 && Math.abs(dz) >= half - 1 - gh) || (dz === 0 && Math.abs(dx) >= half - 1 - gh);
       if (gate) continue;
-      push(lobby.x + dx, floorY + 1, lobby.z + dz, RAIL);
+      push(lobby.x + dx, fy + 1, lobby.z + dz, RAIL);
     }
   }
 
-  // 3. колонны с лампами + башенки по углам (холодный свет на углах, тёплый над площадью)
-  const pillarOffset = half - 2;
-  for (const dx of [-pillarOffset, pillarOffset]) {
-    for (const dz of [-pillarOffset, pillarOffset]) {
+    const po = half - 2;
+  for (const dx of [-po, po]) {
+    for (const dz of [-po, po]) {
       for (let step = 1; step <= s.pillarHeight; step += 1) {
-        push(lobby.x + dx, floorY + step, lobby.z + dz, PILLAR);
+        push(lobby.x + dx, fy + step, lobby.z + dz, pill);
       }
-      push(lobby.x + dx, floorY + s.pillarHeight + 1, lobby.z + dz, LAMP);
+      push(lobby.x + dx, fy + s.pillarHeight + 1, lobby.z + dz, LAMP);
     }
   }
   for (const dx of [-half + 1, half - 1]) {
     for (const dz of [-half + 1, half - 1]) {
-      for (let step = 1; step <= 3; step += 1) push(lobby.x + dx, floorY + step, lobby.z + dz, PILLAR);
-      push(lobby.x + dx, floorY + 4, lobby.z + dz, COLD_LAMP);
+      for (let step = 1; step <= 3; step += 1) push(lobby.x + dx, fy + step, lobby.z + dz, pill);
+      push(lobby.x + dx, fy + 4, lobby.z + dz, cl9);
     }
   }
 
-  // 4. четыре дорожки наружу: чтобы с точки возрождения было видно, куда идти
-  for (const [ax, az] of AXES) {
+    for (const [ax, az] of AXES) {
     for (let step = 1; step <= s.pathLength; step += 1) {
       for (const side of [-1, 0, 1]) {
         const [x, z] = edge(ax, az, half + step, side);
-        push(x, floorY, z, PATH);
+        push(x, fy, z, PATH);
       }
     }
   }
 
-  // 5. арки на дорожках: пилоны, прогон и лампы сверху — вход ощущается входом, а не дырой
-  for (const [ax, az] of AXES) {
+    for (const [ax, az] of AXES) {
     for (const side of [-2, 2]) {
-      for (let step = 1; step <= ARCH_HEIGHT; step += 1) {
+      for (let step = 1; step <= ah; step += 1) {
         const [x, z] = edge(ax, az, half - 1, side);
-        push(x, floorY + step, z, PILLAR);
+        push(x, fy + step, z, pill);
       }
       const [top, topZ] = edge(ax, az, half - 1, side);
-      push(top, floorY + ARCH_HEIGHT + 2, topZ, LANTERN);
+      push(top, fy + ah + 2, topZ, lant2);
     }
     for (let side = -2; side <= 2; side += 1) {
       const [x, z] = edge(ax, az, half - 1, side);
-      push(x, floorY + ARCH_HEIGHT + 1, z, ARCH);
+      push(x, fy + ah + 1, z, ARCH);
     }
-    // фонари вдоль дорожки: середина и конец, чтобы ночью дорога была видна с площади
-    for (const along of [half + Math.ceil(s.pathLength / 2), half + s.pathLength]) {
-      const [x, z] = edge(ax, az, along, 2);
-      push(x, floorY + 1, z, PILLAR);
-      push(x, floorY + 2, z, LANTERN);
+        for (const alon of [half + Math.ceil(s.pathLength / 2), half + s.pathLength]) {
+      const [x, z] = edge(ax, az, alon, 2);
+      push(x, fy + 1, z, pill);
+      push(x, fy + 2, z, lant2);
     }
   }
 
-  // 6. фонтан: вода идёт клеткой ниже уровня плиты — источник некуда растекать, и пол не размывает
-  const fountain = { x: lobby.x, z: lobby.z + 6 };
+    const foun = { x: lobby.x, z: lobby.z + 6 };
   for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) push(fountain.x + dx, floorY, fountain.z + dz, WATER);
+    for (let dz = -1; dz <= 1; dz += 1) push(foun.x + dx, fy, foun.z + dz, wate2);
   }
   for (let dx = -2; dx <= 2; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
-      push(fountain.x + dx, floorY + 1, fountain.z + dz, BASIN);
+      push(foun.x + dx, fy + 1, foun.z + dz, basi);
     }
   }
-  push(fountain.x, floorY - 1, fountain.z, LAMP);
+  push(foun.x, fy - 1, foun.z, LAMP);
 
-  // 7. клумбы в четырёх квадрантах: углы — грунт, крестовина — цветы
-  let flower = 0;
+    let flow3 = 0;
   for (const [bx, bz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]] as const) {
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
-        const cross = Math.abs(dx) + Math.abs(dz) <= 1;
-        const typeId = cross ? FLOWERS[flower++ % FLOWERS.length] : PLANTER;
-        push(lobby.x + bx + dx, floorY + 1, lobby.z + bz + dz, typeId);
+        const cros = Math.abs(dx) + Math.abs(dz) <= 1;
+        const typeId = cros ? flow2[flow3++ % flow2.length] : plan;
+        push(lobby.x + bx + dx, fy + 1, lobby.z + bz + dz, typeId);
       }
     }
   }
 
-  // 8. алтарь меню: смещён от точки возрождения, чтобы не оказаться под ногами у игрока
-  const altarX = lobby.x;
-  const altarZ = lobby.z - 4;
+    const ax2 = lobby.x;
+  const az2 = lobby.z - 4;
   for (let dx = -1; dx <= 1; dx += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
-      push(altarX + dx, floorY + 1, altarZ + dz, DAIS);
+      push(ax2 + dx, fy + 1, az2 + dz, DAIS);
     }
   }
-  push(altarX, floorY + 2, altarZ, MENU_BLOCK);
+  push(ax2, fy + 2, az2, mb);
   for (const dx of [-1, 1]) {
-    for (const dz of [-1, 1]) push(altarX + dx, floorY + 2, altarZ + dz, LANTERN);
+    for (const dz of [-1, 1]) push(ax2 + dx, fy + 2, az2 + dz, lant2);
   }
 
-  cache = cells;
-  cellIndex = undefined; // новый blueprint = старый индекс клеток протух
+  cach2 = cells;
+  ci4 = undefined;
   return cells;
 };
 
-export const spawnMenuBlockLocation = (): Vector3 => ({ x: lobby.x, y: floorY + 2, z: lobby.z - 4 });
+export const smbl = (): Vector3 => ({ x: lobby.x, y: fy + 2, z: lobby.z - 4 });
 
-let cellIndex: Map<string, BlueprintCell> | undefined;
-let clearCache: BlueprintCell[] | undefined;
+let ci4: Map<string, bc3> | undefined;
+let cc7: bc3[] | undefined;
 
-/**
- * Клетки, которых в blueprint'е нет, но которые ОБЯЗАНЫ быть пустыми: внутренний объём
- * площади от плиты до самой верхней клетки плана (столбы, арки, фонари).
- *
- * Нужны затем, чтобы спавн возвращался к плану целиком, а не «наполовину». Проверка
- * сверяла только blueprint-клетки, и из этого вылезало два: (1) блок, притащенный на площадь
- * при снятом стоп-кране, оставался там навсегда — план его не описывает, значит и чинить
- * нечего; (2) выбитая клетка пола лечилась только если выборка нашла сразу
- * `repairAfterMissing` дырок, а при 1–3 находках проверка просто писала число в статус.
- */
-export const spawnClearCells = (): BlueprintCell[] => {
-  if (clearCache) return clearCache;
+export const spawnClearCells = (): bc3[] => {
+  if (cc7) return cc7;
   const blueprint = spawnBlueprint();
-  const known = new Set(blueprint.map((cell) => `${cell.x}:${cell.y}:${cell.z}`));
-  let top = floorY;
+  const know = new Set(blueprint.map((cell) => `${cell.x}:${cell.y}:${cell.z}`));
+  let top = fy;
   for (const cell of blueprint) top = Math.max(top, cell.y);
-  const cells: BlueprintCell[] = [];
+  const cells: bc3[] = [];
   for (let dx = -half + 1; dx <= half - 1; dx += 1) {
     for (let dz = -half + 1; dz <= half - 1; dz += 1) {
-      for (let y = floorY + 1; y <= top; y += 1) {
+      for (let y = fy + 1; y <= top; y += 1) {
         const x = lobby.x + dx;
         const z = lobby.z + dz;
-        if (known.has(`${x}:${y}:${z}`)) continue;
+        if (know.has(`${x}:${y}:${z}`)) continue;
         cells.push({ x, y, z, typeId: "minecraft:air" });
       }
     }
   }
-  clearCache = cells;
+  cc7 = cells;
   return cells;
 };
 
-/** Клетка blueprint'а, которую надо записать, — или клетка зачистки (typeId = air). */
-const cellKeyOf = (cell: BlueprintCell): string => `${cell.x}:${cell.y}:${cell.z}`;
+const cko = (cell: bc3): string => `${cell.x}:${cell.y}:${cell.z}`;
 
-/**
- * Пустые клетки, которые сверяются ВСЕГДА, а не по выборке: воздух над точкой возрождения
- * (иначе игрок встаёт в блок) и четыре проёма в ограде (иначе площадь превращается в клетку,
- * из которой не выйти). Их шесть, стоимость — шесть чтений на проверку.
- */
-export const spawnCriticalClearCells = (): BlueprintCell[] => {
-  const known = new Set(spawnBlueprint().map((cell) => cellKeyOf(cell)));
-  const candidates: BlueprintCell[] = [
-    { x: lobby.x, y: floorY + 1, z: lobby.z, typeId: "minecraft:air" },
-    { x: lobby.x, y: floorY + 2, z: lobby.z, typeId: "minecraft:air" },
-    { x: lobby.x, y: floorY + 1, z: lobby.z + half - 1, typeId: "minecraft:air" },
-    { x: lobby.x, y: floorY + 1, z: lobby.z - half + 1, typeId: "minecraft:air" },
-    { x: lobby.x + half - 1, y: floorY + 1, z: lobby.z, typeId: "minecraft:air" },
-    { x: lobby.x - half + 1, y: floorY + 1, z: lobby.z, typeId: "minecraft:air" },
+export const spawnCriticalClearCells = (): bc3[] => {
+  const know = new Set(spawnBlueprint().map((cell) => cko(cell)));
+  const cand2: bc3[] = [
+    { x: lobby.x, y: fy + 1, z: lobby.z, typeId: "minecraft:air" },
+    { x: lobby.x, y: fy + 2, z: lobby.z, typeId: "minecraft:air" },
+    { x: lobby.x, y: fy + 1, z: lobby.z + half - 1, typeId: "minecraft:air" },
+    { x: lobby.x, y: fy + 1, z: lobby.z - half + 1, typeId: "minecraft:air" },
+    { x: lobby.x + half - 1, y: fy + 1, z: lobby.z, typeId: "minecraft:air" },
+    { x: lobby.x - half + 1, y: fy + 1, z: lobby.z, typeId: "minecraft:air" },
   ];
-  return candidates.filter((cell) => !known.has(cellKeyOf(cell)));
+  return cand2.filter((cell) => !know.has(cko(cell)));
 };
 
-/**
- * Ожидание blueprint'а для конкретной клетки. Нужно затем, чтобы откат установки блока на
- * спавне возвращал *структуру*, а не дыру: если игрок поставил блок туда, где по плану лежит
- * плита или вода фонтана, «просто убрать блок» означало бы, что защиту спавна ломает сама
- * защита спавна.
- */
-export const spawnBlueprintCellAt = (x: number, y: number, z: number): BlueprintCell | undefined => {
-  if (!cellIndex) cellIndex = new Map(spawnBlueprint().map((cell) => [`${cell.x}:${cell.y}:${cell.z}`, cell]));
-  return cellIndex.get(`${Math.floor(x)}:${Math.floor(y)}:${Math.floor(z)}`);
+export const sbca = (x: number, y: number, z: number): bc3 | undefined => {
+  if (!ci4) ci4 = new Map(spawnBlueprint().map((cell) => [`${cell.x}:${cell.y}:${cell.z}`, cell]));
+  return ci4.get(`${Math.floor(x)}:${Math.floor(y)}:${Math.floor(z)}`);
 };
 
-export const isSpawnMenuBlock = (block: { typeId?: string; x?: number; y?: number; z?: number }): boolean => {
-  if (block?.typeId !== MENU_BLOCK) return false;
-  const spot = spawnMenuBlockLocation();
+export const ismb = (block: { typeId?: string; x?: number; y?: number; z?: number }): boolean => {
+  if (block?.typeId !== mb) return false;
+  const spot = smbl();
   return block.x === spot.x && block.y === spot.y && block.z === spot.z;
 };
 
-const state: SpawnBuildState = {
+const state: sbs = {
   mode: "build",
   cursor: 0,
   total: 0,
@@ -305,19 +247,14 @@ const state: SpawnBuildState = {
   foreign: 0,
 };
 
-/**
- * Точечные записи последней проверки (выбитые клетки плана и чужие блоки). В память, не в
- * хранилище:список короткий (≤ blocksPerRun), а после рестарта проверка пройдёт заново и
- * соберёт её снова — терять тут нечего, а поле в JSON только бы протухало.
- */
-let pendingPins: BlueprintCell[] = [];
+let pp: bc3[] = [];
 
 let dirty = false;
 
-const persist = (): void => {
+const pers = (): void => {
   if (!dirty) return;
   dirty = false;
-  saveWorldJson(STORE_KEYS.spawnBuild, {
+  swj(sk2.spawnBuild, {
     mode: state.mode,
     cursor: state.cursor,
     total: state.total,
@@ -334,36 +271,34 @@ const persist = (): void => {
   });
 };
 
-export const loadSpawnBuild = (): void => {
-  const stored = loadWorldJson<Partial<SpawnBuildState>>(STORE_KEYS.spawnBuild, {});
+export const lsb = (): void => {
+  const stor = lwj<Partial<sbs>>(sk2.spawnBuild, {});
   const blueprint = spawnBlueprint();
   state.total = blueprint.length;
-  state.mode = stored.mode === "repair" ? "repair" : "build";
-  state.cursor = Number.isFinite(stored.cursor) ? Math.min(Math.max(0, Math.floor(stored.cursor as number)), blueprint.length) : 0;
-  state.written = Number.isFinite(stored.written) ? Math.max(0, Math.floor(stored.written as number)) : 0;
-  state.running = stored.running === true;
-  state.startedAt = Number.isFinite(stored.startedAt) ? (stored.startedAt as number) : 0;
-  state.lastCheckAt = Number.isFinite(stored.lastCheckAt) ? (stored.lastCheckAt as number) : 0;
-  state.missing = Number.isFinite(stored.missing) ? Math.max(0, Math.floor(stored.missing as number)) : 0;
-  state.season = Number.isFinite(stored.season) ? (stored.season as number) : 0;
-  state.sweep = stored.sweep === true;
-  const clearTotal = spawnClearCells().length;
-  state.clearCursor = Number.isFinite(stored.clearCursor) ? Math.min(Math.max(0, Math.floor(stored.clearCursor as number)), clearTotal) : 0;
-  state.cleared = Number.isFinite(stored.cleared) ? Math.max(0, Math.floor(stored.cleared as number)) : 0;
-  state.foreign = Number.isFinite(stored.foreign) ? Math.max(0, Math.floor(stored.foreign as number)) : 0;
+  state.mode = stor.mode === "repair" ? "repair" : "build";
+  state.cursor = Number.isFinite(stor.cursor) ? Math.min(Math.max(0, Math.floor(stor.cursor as number)), blueprint.length) : 0;
+  state.written = Number.isFinite(stor.written) ? Math.max(0, Math.floor(stor.written as number)) : 0;
+  state.running = stor.running === true;
+  state.startedAt = Number.isFinite(stor.startedAt) ? (stor.startedAt as number) : 0;
+  state.lastCheckAt = Number.isFinite(stor.lastCheckAt) ? (stor.lastCheckAt as number) : 0;
+  state.missing = Number.isFinite(stor.missing) ? Math.max(0, Math.floor(stor.missing as number)) : 0;
+  state.season = Number.isFinite(stor.season) ? (stor.season as number) : 0;
+  state.sweep = stor.sweep === true;
+  const ct2 = spawnClearCells().length;
+  state.clearCursor = Number.isFinite(stor.clearCursor) ? Math.min(Math.max(0, Math.floor(stor.clearCursor as number)), ct2) : 0;
+  state.cleared = Number.isFinite(stor.cleared) ? Math.max(0, Math.floor(stor.cleared as number)) : 0;
+  state.foreign = Number.isFinite(stor.foreign) ? Math.max(0, Math.floor(stor.foreign as number)) : 0;
 };
 
-export interface SpawnBuildRequest {
-  /** записать/очистить эти клетки первыми, до общего прохода по плану */
-  pins?: BlueprintCell[];
-  /** после плана пройтись и по «должен быть пуст» объёму (только repair) */
-  sweep?: boolean;
+export interface sbr {
+    pins?: bc3[];
+    sweep?: boolean;
 }
 
 export const startSpawnBuild = (
   actor: string,
-  mode: SpawnBuildMode,
-  request: SpawnBuildRequest = {},
+  mode: sbm,
+  requ2: sbr = {},
 ): { ok: boolean; key: string; params?: Record<string, string | number> } => {
   const blueprint = spawnBlueprint();
   if (state.running) return { ok: false, key: "spawn.err.running", params: { done: state.written, total: state.total } };
@@ -371,24 +306,23 @@ export const startSpawnBuild = (
   state.cursor = 0;
   state.written = 0;
   state.missing = 0;
-  state.sweep = mode === "repair" && request.sweep === true;
+  state.sweep = mode === "repair" && requ2.sweep === true;
   state.clearCursor = 0;
   state.cleared = 0;
   state.foreign = 0;
-  // список короткий по построению: его собирает выборка проверки (≤ 3 × sampleCells)
-  pendingPins = [...(request.pins ?? [])];
+    pp = [...(requ2.pins ?? [])];
   state.running = true;
   state.startedAt = Date.now();
   state.total = blueprint.length;
   dirty = true;
-  persist();
+  pers();
   audit(actor, "spawn", mode, `запущено ${blueprint.length} ячеек`);
   return { ok: true, key: mode === "repair" ? "spawn.repair.started" : "spawn.build.started", params: { total: blueprint.length, perRun: s.blocksPerRun } };
 };
 
 const dimension = (): ReturnType<typeof world.getDimension> => world.getDimension(lobby.dimension);
 
-const sameBlock = (spot: BlueprintCell): boolean => {
+const sb3 = (spot: bc3): boolean => {
   try {
     const block = dimension().getBlock({ x: spot.x, y: spot.y, z: spot.z });
     return block?.typeId === spot.typeId;
@@ -397,8 +331,8 @@ const sameBlock = (spot: BlueprintCell): boolean => {
   }
 };
 
-const writeCell = (spot: BlueprintCell): boolean => {
-  if (sameBlock(spot)) return false;
+const wc4 = (spot: bc3): boolean => {
+  if (sb3(spot)) return false;
   try {
     dimension().setBlockPermutation({ x: spot.x, y: spot.y, z: spot.z }, BlockPermutation.resolve(spot.typeId));
   } catch (error) {
@@ -411,96 +345,85 @@ const writeCell = (spot: BlueprintCell): boolean => {
 export const spawnBuildTick = (): void => {
   const blueprint = spawnBlueprint();
   if (!state.running) return;
-  let spent = 0;
-  // 1. точечные находки последней проверки — их ждёт игрок прямо сейчас, поэтому они идут
-  //    до общего прохода и не зависят от того, «созрел» ли порог полной пересборки
-  while (pendingPins.length > 0 && spent < s.blocksPerRun) {
-    spent += 1;
-    if (writeCell(pendingPins.shift() as BlueprintCell)) dirty = true;
+  let spen2 = 0;
+      while (pp.length > 0 && spen2 < s.blocksPerRun) {
+    spen2 += 1;
+    if (wc4(pp.shift() as bc3)) dirty = true;
   }
-  // 2. план
-  while (state.cursor < blueprint.length && spent < s.blocksPerRun) {
+    while (state.cursor < blueprint.length && spen2 < s.blocksPerRun) {
     const cell = blueprint[state.cursor];
     state.cursor += 1;
-    spent += 1;
-    if (writeCell(cell)) {
+    spen2 += 1;
+    if (wc4(cell)) {
       state.written += 1;
       dirty = true;
     }
   }
-  // курсор двигается всегда — его и надо пережить рестарту, даже если за проход не поставлено ничего
-  dirty = true;
-  persist();
+    dirty = true;
+  pers();
   if (state.cursor < blueprint.length) return;
-  // 3. уборка: объём, который по плану обязан быть пустым. Только в repair и только когда
-  //    проверка сочла повреждения массовыми — иначе платим 4700 чтений за каждую ерунду
-  const clearCells = state.sweep ? spawnClearCells() : [];
-  while (state.sweep && state.clearCursor < clearCells.length && spent < s.blocksPerRun) {
-    const cell = clearCells[state.clearCursor];
+      const cc8 = state.sweep ? spawnClearCells() : [];
+  while (state.sweep && state.clearCursor < cc8.length && spen2 < s.blocksPerRun) {
+    const cell = cc8[state.clearCursor];
     state.clearCursor += 1;
-    spent += 1;
-    if (writeCell(cell)) {
+    spen2 += 1;
+    if (wc4(cell)) {
       state.cleared += 1;
       dirty = true;
     }
   }
-  if (state.sweep && state.clearCursor < clearCells.length) {
-    persist();
+  if (state.sweep && state.clearCursor < cc8.length) {
+    pers();
     return;
   }
   state.running = false;
   state.sweep = false;
   dirty = true;
-  persist();
-  notifyAdmins(
+  pers();
+  na(
     `[spawn] сборка завершена: записано ${state.written} ячеек из ${blueprint.length}` +
       (state.cleared > 0 ? `, убрано чужих блоков: ${state.cleared}` : ""),
   );
 };
 
-/**
- * Дешёвая проверка целостности: не обходим весь blueprint (755 чтений каждые 30 с —
- * лишняя нагрузка на пустом сервере), а берём детерминированную выборку со сдвигом.
- */
 export const checkSpawnIntegrity = (
   force = false,
 ): { checked: number; missing: number; foreign: number; pinned: number } => {
   const blueprint = spawnBlueprint();
-  const clearCells = spawnClearCells();
-  const samples = Math.min(s.sampleCells, blueprint.length);
-  const stride = Math.max(1, Math.floor(blueprint.length / samples));
-  const shift = Math.floor(Date.now() / 1000) % stride;
+  const cc8 = spawnClearCells();
+  const samp = Math.min(s.sampleCells, blueprint.length);
+  const stri = Math.max(1, Math.floor(blueprint.length / samp));
+  const shift = Math.floor(Date.now() / 1000) % stri;
   const seen = new Set<number>();
-  for (let index = 0; index < samples; index += 1) {
-    seen.add((index * stride + shift) % blueprint.length);
+  for (let index = 0; index < samp; index += 1) {
+    seen.add((index * stri + shift) % blueprint.length);
   }
   for (const cell of spawnCriticalCells()) {
-    const position = blueprint.indexOf(cell);
-    if (position >= 0) seen.add(position);
+    const posi = blueprint.indexOf(cell);
+    if (posi >= 0) seen.add(posi);
   }
-  const pins: BlueprintCell[] = [];
+  const pins: bc3[] = [];
   let missing = 0;
-  for (const position of seen) {
-    const cell = blueprint[position];
-    if (sameBlock(cell)) continue;
+  for (const posi of seen) {
+    const cell = blueprint[posi];
+    if (sb3(cell)) continue;
     missing += 1;
     pins.push(cell);
   }
-  // та же выборка по «должен быть пуст»: свой stride, потому что объём зачистки больше плана
-  const clearSamples = Math.min(s.sampleCells, clearCells.length);
-  const clearStride = Math.max(1, Math.floor(clearCells.length / clearSamples));
-  const clearShift = Math.floor(Date.now() / 1000) % clearStride;
-  const checkedClear = new Set<number>();
-  for (let index = 0; index < clearSamples; index += 1) {
-    checkedClear.add((index * clearStride + clearShift) % Math.max(1, clearCells.length));
+    const cs3 = Math.min(s.sampleCells, cc8.length);
+  const cs5 = Math.max(1, Math.floor(cc8.length / cs3));
+  const cs9 = Math.floor(Date.now() / 1000) % cs5;
+  const cc4 = new Set<number>();
+  for (let index = 0; index < cs3; index += 1) {
+    cc4.add((index * cs5 + cs9) % Math.max(1, cc8.length));
   }
   for (const cell of spawnCriticalClearCells()) {
-    checkedClear.add(clearCells.findIndex((row) => row.x === cell.x && row.y === cell.y && row.z === cell.z));
+    cc4.add(cc8.findIndex((row) => row.x === cell.x && row.y === cell.y && row.z === cell.z));
   }
   let foreign = 0;
-  for (const position of checkedClear) {
-    const cell = clearCells[position];
-    if (!cell || sameBlock(cell)) continue;
+  for (const posi of cc4) {
+    const cell = cc8[posi];
+    if (!cell || sb3(cell)) continue;
     foreign += 1;
     pins.push(cell);
   }
@@ -508,42 +431,35 @@ export const checkSpawnIntegrity = (
   state.foreign = foreign;
   state.lastCheckAt = Date.now();
   dirty = true;
-  persist();
-  if (force) return { checked: seen.size + checkedClear.size, missing, foreign, pinned: pins.length };
-  if (state.running || pins.length === 0) return { checked: seen.size + checkedClear.size, missing, foreign, pinned: 0 };
+  pers();
+  if (force) return { checked: seen.size + cc4.size, missing, foreign, pinned: pins.length };
+  if (state.running || pins.length === 0) return { checked: seen.size + cc4.size, missing, foreign, pinned: 0 };
   const sweep = missing + foreign >= s.repairAfterMissing;
   log.warn(
     "spawn",
     `проверка нашла расхождений: ${missing} плана + ${foreign} чужих блоков, чиню точечно${sweep ? " и запускаю уборку" : ""}`,
   );
   startSpawnBuild("spawn-watch", "repair", { pins, sweep });
-  return { checked: seen.size + checkedClear.size, missing, foreign, pinned: pins.length };
+  return { checked: seen.size + cc4.size, missing, foreign, pinned: pins.length };
 };
 
-/**
- * Клетки, которые сверяются ВСЕГДА, а не по выборке: плита под точкой возрождения и алтарь
- * меню. Игрок, упавший в дыру на спавне, или недоступный алтарь — это ЧП, а не «не повезло
- * с выборкой», поэтому эти 10 ячеек проверяются целиком и независимо от stride.
- */
-export const spawnCriticalCells = (): BlueprintCell[] => {
-  const altar = spawnMenuBlockLocation();
-  const nearSpawn = (cell: BlueprintCell): boolean => Math.abs(cell.x - lobby.x) <= 1 && Math.abs(cell.z - lobby.z) <= 1;
+export const spawnCriticalCells = (): bc3[] => {
+  const alta = smbl();
+  const ns = (cell: bc3): boolean => Math.abs(cell.x - lobby.x) <= 1 && Math.abs(cell.z - lobby.z) <= 1;
   return spawnBlueprint().filter(
-    (cell) => (cell.y === floorY && nearSpawn(cell)) || (cell.x === altar.x && cell.y === altar.y && cell.z === altar.z),
+    (cell) => (cell.y === fy && ns(cell)) || (cell.x === alta.x && cell.y === alta.y && cell.z === alta.z),
   );
 };
 
-/** Все id, которые blueprint вообще где-то использует — нужны стабу как «нет несуществующих блоков». */
 export const spawnBlueprintTypeIds = (): string[] => [
   ...new Set(spawnBlueprint().map((cell) => cell.typeId)),
 ];
 
-/** Сколько клеток пришлось бы записать с нуля: используется проверкой «второй проход ничего не пишет». */
 export const spawnBlueprintSize = (): number => spawnBlueprint().length;
 
-export const setSpawnPoint = (): void => {
+export const ssp = (): void => {
   try {
-    world.setDefaultSpawnLocation(lobbySpawnPoint());
+    world.setDefaultSpawnLocation(lsp());
   } catch (error) {
     log.debug("spawn", `setDefaultSpawnLocation: ${String(error)}`);
   }
@@ -554,7 +470,7 @@ export const spawnStatus = (): {
   total: number;
   running: boolean;
   missing: number;
-  mode: SpawnBuildMode;
+  mode: sbm;
   cursor: number;
   foreign: number;
   cleared: number;
@@ -570,21 +486,21 @@ export const spawnStatus = (): {
   foreign: state.foreign,
   cleared: state.cleared,
   sweep: state.sweep,
-  pinned: pendingPins.length,
+  pinned: pp.length,
 });
 
-export const spawnPreviewLines = (): string[] => {
+export const spl = (): string[] => {
   const blueprint = spawnBlueprint();
-  const counts = new Map<string, number>();
-  for (const cell of blueprint) counts.set(cell.typeId, (counts.get(cell.typeId) ?? 0) + 1);
-  const lines = [`площадь ${s.size}×${s.size} на y=${floorY}, алтарь меню в (${spawnMenuBlockLocation().x}, ${spawnMenuBlockLocation().y}, ${spawnMenuBlockLocation().z})`, `ячеек всего: ${blueprint.length}, за проход ≤ ${s.blocksPerRun}`];
-  for (const [typeId, count] of [...counts.entries()].sort((left, right) => right[1] - left[1])) {
+  const coun2 = new Map<string, number>();
+  for (const cell of blueprint) coun2.set(cell.typeId, (coun2.get(cell.typeId) ?? 0) + 1);
+  const lines = [`площадь ${s.size}×${s.size} на y=${fy}, алтарь меню в (${smbl().x}, ${smbl().y}, ${smbl().z})`, `ячеек всего: ${blueprint.length}, за проход ≤ ${s.blocksPerRun}`];
+  for (const [typeId, count] of [...coun2.entries()].sort((left, righ) => righ[1] - left[1])) {
     lines.push(`  ${typeId.replace("minecraft:", "")} × ${count}`);
   }
   return lines;
 };
 
-export const spawnStatusLines = (player?: Player): string[] => {
+export const ssl = (player?: Player): string[] => {
   const status = spawnStatus();
   return [
     player
@@ -600,27 +516,26 @@ export const spawnStatusLines = (player?: Player): string[] => {
   ];
 };
 
-export const initSpawnBuild = (seasonIndex: number): void => {
-  loadSpawnBuild();
+export const isb = (si3: number): void => {
+  lsb();
   const blueprint = spawnBlueprint();
-  if (state.season !== seasonIndex) {
-    // новый сезон = новый сид: прогресс прошлой сборки обнуляем, иначе курсор укажет в никуда
-    state.cursor = 0;
+  if (state.season !== si3) {
+        state.cursor = 0;
     state.written = 0;
     state.running = true;
     state.mode = "build";
-    state.season = seasonIndex;
+    state.season = si3;
     state.sweep = false;
     state.clearCursor = 0;
     state.cleared = 0;
     state.foreign = 0;
-    pendingPins = [];
+    pp = [];
     dirty = true;
-    persist();
-    log.info("spawn", `сезон ${seasonIndex}: спавн пересобирается с нуля (${blueprint.length} ячеек)`);
+    pers();
+    log.info("spawn", `сезон ${si3}: спавн пересобирается с нуля (${blueprint.length} ячеек)`);
   }
-  setSpawnPoint();
-  registerTask("spawn-build", s.everyTicks, 3, () => spawnBuildTick());
-  registerTask("spawn-watch", s.checkEveryTicks, 2, () => checkSpawnIntegrity());
+  ssp();
+  rt2("spawn-build", s.everyTicks, 3, () => spawnBuildTick());
+  rt2("spawn-watch", s.checkEveryTicks, 2, () => checkSpawnIntegrity());
   log.info("spawn", `blueprint: ${blueprint.length} ячеек, проверка каждые ${s.checkEveryTicks} тиков`);
 };

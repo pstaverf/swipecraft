@@ -1,22 +1,22 @@
-import type { EventId, LootTable } from "./types";
+import type { ei5, lt2 } from "./types";
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
+const minu = 60_000;
+const HOUR = 60 * minu;
 
-export const EVENT_SCHEDULE = {
+export const es = {
   intervalMs: 6 * HOUR,
   minPlayers: 3,
-  postponeMs: 15 * MINUTE,
+  postponeMs: 15 * minu,
   maxPostpones: 8,
-  announceLead5Ms: 5 * MINUTE,
-  announceLead1Ms: MINUTE,
+  announceLead5Ms: 5 * minu,
+  announceLead1Ms: minu,
   countdownStepMs: 1000,
   minPlaySecondsForRewards: 300,
-  minAccountAgeMs: 10 * MINUTE,
+  minAccountAgeMs: 10 * minu,
   rotationMemory: 3,
 } as const;
 
-export const EVENT_ORDER: EventId[] = [
+export const eo: ei5[] = [
   "airdrop",
   "bloodmoon",
   "koth",
@@ -26,7 +26,7 @@ export const EVENT_ORDER: EventId[] = [
   "lifesteal",
 ];
 
-export const AIRDROP_LOOT: LootTable = {
+export const al3: lt2 = {
   guaranteed: [
     { item: "minecraft:netherite_ingot", amount: 1 },
     { item: "minecraft:diamond_block", amount: 2 },
@@ -46,7 +46,7 @@ export const AIRDROP_LOOT: LootTable = {
   ],
 };
 
-export const BOSS_LOOT: LootTable = {
+export const bl3: lt2 = {
   guaranteed: [
     { item: "minecraft:netherite_ingot", amount: 2 },
     { item: "minecraft:diamond_block", amount: 3 },
@@ -63,7 +63,7 @@ export const BOSS_LOOT: LootTable = {
   ],
 };
 
-export const KOTH_LOOT: LootTable = {
+export const kl2: lt2 = {
   guaranteed: [{ item: "minecraft:diamond_block", amount: 2 }],
   rolls: 3,
   pool: [
@@ -75,7 +75,7 @@ export const KOTH_LOOT: LootTable = {
   ],
 };
 
-export const BOUNTY_LOOT: LootTable = {
+export const bl: lt2 = {
   guaranteed: [{ item: "minecraft:golden_apple", amount: 3 }],
   rolls: 3,
   pool: [
@@ -87,7 +87,7 @@ export const BOUNTY_LOOT: LootTable = {
   ],
 };
 
-export const BLOODMOON_BONUS_LOOT: LootTable = {
+export const bbl: lt2 = {
   guaranteed: [],
   rolls: 1,
   pool: [
@@ -99,18 +99,18 @@ export const BLOODMOON_BONUS_LOOT: LootTable = {
   ],
 };
 
-export const EVENTS = {
+export const even = {
   airdrop: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 15 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 15 * minu,
     fallMs: 8000,
     minRadius: 150,
     maxRadius: 1400,
-    loot: AIRDROP_LOOT,
+    loot: al3,
   },
   bloodmoon: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 20 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 20 * minu,
     waveEveryMs: 25_000,
     waveSize: 3,
     waveRadius: 24,
@@ -120,25 +120,25 @@ export const EVENTS = {
     headroom: 2,
     mobs: ["minecraft:zombie", "minecraft:skeleton", "minecraft:spider", "minecraft:husk"],
     effectDurationSec: 300,
-    bonusLoot: BLOODMOON_BONUS_LOOT,
+    bonusLoot: bbl,
     bonusChance: 0.55,
     maxMobsAlive: 24,
   },
   koth: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 12 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 12 * minu,
     radius: 7,
     requiredSeconds: 60,
     minInsideSeconds: 20,
     decayPerSecond: 0.6,
     contestedFreeze: true,
-    loot: KOTH_LOOT,
+    loot: kl2,
     minRadius: 200,
     maxRadius: 900,
   },
   bossraid: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 20 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 20 * minu,
     entityId: "swipecraft:war_boss",
     fallbackEntityId: "minecraft:ravager",
     nameTag: "§4Владыка анархии",
@@ -149,7 +149,7 @@ export const EVENTS = {
     minionCount: 3,
     minDamageShare: 0.05,
     minParticipationSeconds: 20,
-    loot: BOSS_LOOT,
+    loot: bl3,
     spawnRadius: 40,
     nearRadius: 40,
     searchRadius: 96,
@@ -161,8 +161,8 @@ export const EVENTS = {
     announceEveryMs: 120_000,
   },
   doubleloot: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 60 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 60 * minu,
     breakChance: 0.45,
     mobChance: 0.4,
     xpMultiplier: 2,
@@ -187,15 +187,15 @@ export const EVENTS = {
     mobBonusItem: "minecraft:experience_bottle",
   },
   bountyhunt: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 30 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 30 * minu,
     minKills: 1,
     glowingRefreshMs: 20_000,
-    loot: BOUNTY_LOOT,
+    loot: bl,
   },
   lifesteal: {
-    minPlayers: EVENT_SCHEDULE.minPlayers,
-    durationMs: 60 * MINUTE,
+    minPlayers: es.minPlayers,
+    durationMs: 60 * minu,
     maxLevel: 6,
     minLevel: -3,
     heartsToHp: 2,
@@ -208,7 +208,7 @@ export const EVENTS = {
   },
 } as const;
 
-export const EVENT_LABELS: Record<EventId, { ru: string; en: string }> = {
+export const el: Record<ei5, { ru: string; en: string }> = {
   airdrop: { ru: "Аирдроп", en: "Airdrop" },
   bloodmoon: { ru: "Кровавая луна", en: "Blood moon" },
   koth: { ru: "Царь горы", en: "King of the hill" },

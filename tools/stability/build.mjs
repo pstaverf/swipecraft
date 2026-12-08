@@ -5,16 +5,16 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
-const outDir = resolve(here, ".build");
-const outfile = resolve(outDir, "bundle.mjs");
+const od3 = resolve(here, ".build");
+const outfile = resolve(od3, "bundle.mjs");
 
 const shim = (name, target) => {
-  const dir = resolve(outDir, "node_modules/@minecraft", name);
+  const dir = resolve(od3, "node_modules/@minecraft", name);
   const path = relative(dir, resolve(here, target)).split("\\").join("/");
   return { dir, index: `export * from "${path.startsWith(".") ? path : `./${path}`}";\n`, name };
 };
 
-const shims = [shim("server", "mock-server.mjs"), shim("server-ui", "mock-ui.mjs")];
+const shim2 = [shim("server", "mock-server.mjs"), shim("server-ui", "mock-ui.mjs")];
 
 await mkdir(dirname(outfile), { recursive: true });
 
@@ -31,9 +31,9 @@ await build({
   external: ["@minecraft/server", "@minecraft/server-ui"],
 });
 
-await writeFile(resolve(outDir, "package.json"), '{\n  "type": "module"\n}\n');
+await writeFile(resolve(od3, "package.json"), '{\n  "type": "module"\n}\n');
 
-for (const entry of shims) {
+for (const entry of shim2) {
   await mkdir(entry.dir, { recursive: true });
   await writeFile(
     resolve(entry.dir, "package.json"),

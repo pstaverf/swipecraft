@@ -2,12 +2,8 @@
 set -Eeuo pipefail
 
 FIFO="${CONSOLE_FIFO:-/run/swipecraft/console.fifo}"
-FIFO_DIR="$(dirname "$FIFO")"
+fd="$(dirname "$FIFO")"
 
-# BDS берёт server.properties, worlds/ и behavior_packs из текущего каталога, поэтому
-# запускать надо из каталога сервера. Раньше проверки не было, и скрипт умирал на
-# «line 15: ./bedrock_server: No such file or directory» — это читается как сломанный
-# скрипт, а на деле означает нераспакованный BDS (например скачивание отвалилось молча).
 if [[ ! -x ./bedrock_server ]]; then
   if [[ -f ./bedrock_server ]]; then
     echo "[run] ./bedrock_server есть, но не исполняемый: chmod 0755 $PWD/bedrock_server" >&2
@@ -18,10 +14,8 @@ if [[ ! -x ./bedrock_server ]]; then
   exit 1
 fi
 
-# /run/swipecraft создаёт systemd (RuntimeDirectory); при ручном запуске от обычного
-# пользователя его не создать, и тогда fifo кладут рядом с установкой
-if ! mkdir -p "$FIFO_DIR" 2>/dev/null; then
-  echo "[run] не могу создать каталог консоли $FIFO_DIR — задай CONSOLE_FIFO в доступное место," >&2
+if ! mkdir -p "$fd" 2>/dev/null; then
+  echo "[run] не могу создать каталог консоли $fd — задай CONSOLE_FIFO в доступное место," >&2
   echo "[run] например: CONSOLE_FIFO=\"$PWD/../.console.fifo\" bash $0" >&2
   exit 1
 fi

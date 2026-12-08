@@ -3,19 +3,19 @@ set -Eeuo pipefail
 
 ROOT="${ROOT:-/srv/swipecraft}"
 FIFO="${CONSOLE_FIFO:-/run/swipecraft/console.fifo}"
-KEEP_DAILY="${BACKUP_KEEP_DAILY:-7}"
-KEEP_WEEKLY="${BACKUP_KEEP_WEEKLY:-4}"
-REMOTE="${BACKUP_REMOTE:-}"
+kd="${BACKUP_KEEP_DAILY:-7}"
+kw="${BACKUP_KEEP_WEEKLY:-4}"
+remo="${BACKUP_REMOTE:-}"
 DEST="$ROOT/backups"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-TMP="$DEST/.partial-$STAMP.tar.gz"
-TARGET="$DEST/daily/swipecraft-$STAMP.tar.gz"
+stam="$(date -u +%Y%m%dT%H%M%SZ)"
+TMP="$DEST/.partial-$stam.tar.gz"
+targ="$DEST/daily/swipecraft-$stam.tar.gz"
 
 mkdir -p "$DEST/daily" "$DEST/weekly" "$DEST/weekly"
 exec 9>"$DEST/.backup.lock"
 flock -n 9 || { echo "[backup] уже выполняется другой бэкап"; exit 0; }
 
-save_started=0
+ss3=0
 
 console_send() {
   [[ -p "$FIFO" ]] || return 1
@@ -25,7 +25,7 @@ console_send() {
 
 finish() {
   local rc=$?
-  if [[ $save_started -eq 1 ]]; then
+  if [[ $ss3 -eq 1 ]]; then
     console_send 'save resume' || true
   fi
   rm -f "$TMP"
@@ -47,7 +47,7 @@ archive() {
 
 if systemctl is-active --quiet swipecraft.service 2>/dev/null && [[ -p "$FIFO" ]]; then
   if console_send 'save hold'; then
-    save_started=1
+    ss3=1
     sleep 3
     echo "[backup] горячий бэкап (save hold)"
   else
@@ -64,28 +64,28 @@ if ! tar -tzf "$TMP" >/dev/null 2>&1; then
   exit 1
 fi
 
-mv -f "$TMP" "$TARGET"
-sha256sum "$TARGET" | awk '{print $1}' > "$TARGET.sha256"
-chmod 0640 "$TARGET" "$TARGET.sha256"
+mv -f "$TMP" "$targ"
+sha256sum "$targ" | awk '{print $1}' > "$targ.sha256"
+chmod 0640 "$targ" "$targ.sha256"
 
 if [[ "$(date -u +%u)" == "7" ]]; then
-  cp -f "$TARGET" "$DEST/weekly/"
-  cp -f "$TARGET.sha256" "$DEST/weekly/"
+  cp -f "$targ" "$DEST/weekly/"
+  cp -f "$targ.sha256" "$DEST/weekly/"
 fi
 
-ls -1t "$DEST/daily"/swipecraft-*.tar.gz 2>/dev/null | tail -n +"$((KEEP_DAILY + 1))" | while read -r old; do
+ls -1t "$DEST/daily"/swipecraft-*.tar.gz 2>/dev/null | tail -n +"$((kd + 1))" | while read -r old; do
   rm -f "$old" "$old.sha256"
 done
-ls -1t "$DEST/weekly"/swipecraft-*.tar.gz 2>/dev/null | tail -n +"$((KEEP_WEEKLY + 1))" | while read -r old; do
+ls -1t "$DEST/weekly"/swipecraft-*.tar.gz 2>/dev/null | tail -n +"$((kw + 1))" | while read -r old; do
   rm -f "$old" "$old.sha256"
 done
 
-if [[ -n "$REMOTE" ]]; then
+if [[ -n "$remo" ]]; then
   if command -v rclone >/dev/null 2>&1; then
-    rclone copy "$TARGET" "$REMOTE" >>"$ROOT/logs/deploy.log" 2>&1 || echo "[backup][warn] rclone не смог отправить архив"
+    rclone copy "$targ" "$remo" >>"$ROOT/logs/deploy.log" 2>&1 || echo "[backup][warn] rclone не смог отправить архив"
   else
-    rsync -a -e 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new' "$TARGET" "$REMOTE/" >>"$ROOT/logs/deploy.log" 2>&1 || echo "[backup][warn] rsync не смог отправить архив"
+    rsync -a -e 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new' "$targ" "$remo/" >>"$ROOT/logs/deploy.log" 2>&1 || echo "[backup][warn] rsync не смог отправить архив"
   fi
 fi
 
-echo "[backup] готово: $TARGET ($(du -h "$TARGET" | awk '{print $1}'))"
+echo "[backup] готово: $targ ($(du -h "$targ" | awk '{print $1}'))"

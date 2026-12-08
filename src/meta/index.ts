@@ -1,25 +1,25 @@
 import { Entity, Player, world } from "@minecraft/server";
 import { log } from "../kernel/logger";
-import { registerTask } from "../kernel/ticker";
-import { audit, notifyAdmins } from "../security/audit";
-import { grantGrace } from "../security/anticheat";
-import { flushBalances, loadBalances, metaCount, balancesReport, pruneBalances } from "./balances";
-import { CASES, DONATIONS, LEADERBOARD, MARKET, META_TASKS } from "./config";
-import { changeEcoParam, ecoSummary, flushEconomy, initEconomy, resetEcoConfig, txReport, unlockSweep } from "./economy";
-import { claimExpiredFor, flushMarket, loadMarket, marketStats, sweepMarket } from "./market";
-import { caseStatsLines, flushCases, loadCases, recentCaseLog } from "./cases";
-import { clanCacheStats, flushClans, loadClans, onPvpKill, pruneClans, settleWars, storageReport, syncMembers, clanOf } from "./clans";
-import { autoGrantGift, flushDonations, loadDonations, queueOnSpawn, queueTick, refreshNameTag, trailSweep, unqueue } from "./donations";
-import { flushProgress, isOre, loadProgress, recordDeath, recordKill, recordMobKill, recordOre, setClanTag, streakDecay, updateTopRow } from "./progress";
-import { flushCosmetics, announceJoin, loadCosmetics } from "./cosmetics";
-import { rankReport, syncRankTags, syncRankTagsFor } from "./ranks";
-import { codeOf, flushReferrals, loadReferrals, referralReport, rewardSweep } from "./referrals";
-import { disputeLines, goalReport } from "./donations";
+import { rt2 } from "../kernel/ticker";
+import { audit, na } from "../security/audit";
+import { gg } from "../security/anticheat";
+import { fb, lb4, mc4, br, pb } from "./balances";
+import { case2, dona, lead, mark2, mt3 } from "./config";
+import { cep, es6, fe, ie, rec, tr8, us } from "./economy";
+import { cef, fm, lm, ms3, sm3 } from "./market";
+import { csl, fc5, lc3, rcl } from "./cases";
+import { ccs, fc6, lc4, onPvpKill, pc4, sw, sr2, sm4, co8 } from "./clans";
+import { agg, fd, ld2, qos, qt2, rnt, ts2, unqu } from "./donations";
+import { fp2, io3, lp, rd3, rk, rmk, ro2, sct, sd, utr } from "./progress";
+import { fc, aj, lc } from "./cosmetics";
+import { rankReport, syncRankTags, srtf } from "./ranks";
+import { co9, fr, lr2, rr, rs3 } from "./referrals";
+import { dl2, gr2 } from "./donations";
 import "./messages";
 
-let initialized = false;
+let init = false;
 
-const safeStep = (scope: string, fn: () => void): void => {
+const ss11 = (scope: string, fn: () => void): void => {
   try {
     fn();
   } catch (error) {
@@ -27,203 +27,200 @@ const safeStep = (scope: string, fn: () => void): void => {
   }
 };
 
-const onSpawn = (player: Player): void => {
-  safeStep("meta:spawn", () => {
-    autoGrantGift(player);
-    codeOf(player);
-    // порядок важен: rankTag должен попасть в nameTag тем же вызовом applyIdentity
-    safeStep("meta:ranks", () => syncRankTagsFor(player));
-    refreshNameTag(player);
-    announceJoin(player);
-    updateTopRow(player);
-    const doc = clanOf(player.id);
-    if (doc) setClanTag(player.id, doc.name);
-    const returned = claimExpiredFor(player);
-    if (returned > 0) player.sendMessage(`рынок: вернули просроченные объявления (${returned})`);
+const os6 = (player: Player): void => {
+  ss11("meta:spawn", () => {
+    agg(player);
+    co9(player);
+        ss11("meta:ranks", () => srtf(player));
+    rnt(player);
+    aj(player);
+    utr(player);
+    const doc = co8(player.id);
+    if (doc) sct(player.id, doc.name);
+    const retu = cef(player);
+    if (retu > 0) player.sendMessage(`рынок: вернули просроченные объявления (${retu})`);
   });
-  safeStep("meta:queue", () => {
-    queueTick();
+  ss11("meta:queue", () => {
+    qt2();
   });
 };
 
-const onDeath = (dead: Entity, killer: Player | undefined): void => {
+const od2 = (dead: Entity, killer: Player | undefined): void => {
   if (dead instanceof Player) {
-    recordDeath(dead);
+    rd3(dead);
     if (killer && killer.id !== dead.id) {
-      recordKill(killer, dead);
-      safeStep("clans:war", async () => {
+      rk(killer, dead);
+      ss11("clans:war", async () => {
         const { onPvpKill } = await import("./clans");
         onPvpKill(killer, dead);
       });
     }
     return;
   }
-  if (killer) recordMobKill(killer);
+  if (killer) rmk(killer);
 };
 
-const flushAll = (): void => {
-  flushBalances();
-  flushEconomy();
-  flushMarket();
-  flushCases();
-  flushClans();
-  flushProgress();
-  flushDonations();
-  flushCosmetics();
-  flushReferrals();
+const fa3 = (): void => {
+  fb();
+  fe();
+  fm();
+  fc5();
+  fc6();
+  fp2();
+  fd();
+  fc();
+  fr();
 };
 
-export const initMeta = (): void => {
-  if (initialized) return;
-  initialized = true;
-  const records = loadBalances();
-  initEconomy();
-  const marketRows = loadMarket();
-  loadCases();
-  loadDonations();
-  loadCosmetics();
-  const refCodes = loadReferrals();
-  const clans = loadClans();
-  loadProgress();
+export const im = (): void => {
+  if (init) return;
+  init = true;
+  const reco = lb4();
+  ie();
+  const mr4 = lm();
+  lc3();
+  ld2();
+  lc();
+  const refCodes = lr2();
+  const clans = lc4();
+  lp();
   log.info(
     "meta",
-    `записей игроков: ${records}, объявлений: ${marketRows}, кланов: ${clans}, кейсов: ${Object.keys(CASES).length}, кодов приглашений: ${refCodes}`,
+    `записей игроков: ${reco}, объявлений: ${mr4}, кланов: ${clans}, кейсов: ${Object.keys(case2).length}, кодов приглашений: ${refCodes}`,
   );
 
   world.afterEvents.playerSpawn.subscribe((event) => {
     if (!event.initialSpawn) return;
-    onSpawn(event.player);
-    safeStep("meta:queue-enter", () => {
-      if (queueOnSpawn(event.player)) grantGrace(event.player.id, 15_000);
+    os6(event.player);
+    ss11("meta:queue-enter", () => {
+      if (qos(event.player)) gg(event.player.id, 15_000);
     });
   });
 
   world.afterEvents.playerLeave.subscribe((event) => {
-    safeStep("meta:leave", () => {
-      unqueue(event.playerId);
-      flushBalances();
+    ss11("meta:leave", () => {
+      unqu(event.playerId);
+      fb();
     });
   });
 
   world.afterEvents.entityDie.subscribe((event) => {
     const killer = event.damageSource.damagingEntity;
-    onDeath(event.deadEntity, killer instanceof Player ? killer : undefined);
+    od2(event.deadEntity, killer instanceof Player ? killer : undefined);
   });
 
   world.afterEvents.playerBreakBlock.subscribe((event) => {
     const typeId = event.brokenBlockPermutation.type.id;
-    if (!isOre(typeId)) return;
-    safeStep("meta:break", () => recordOre(event.player, typeId, 1));
+    if (!io3(typeId)) return;
+    ss11("meta:break", () => ro2(event.player, typeId, 1));
   });
 
-  registerTask("meta-unlock", 200, 4, () => {
-    unlockSweep();
-    for (const player of world.getAllPlayers()) autoGrantGift(player);
+  rt2("meta-unlock", 200, 4, () => {
+    us();
+    for (const player of world.getAllPlayers()) agg(player);
   });
 
-  registerTask("meta-flush", META_TASKS.economyFlushTicks, 20, () => {
-    flushAll();
+  rt2("meta-flush", mt3.economyFlushTicks, 20, () => {
+    fa3();
   });
 
-  registerTask("meta-market", MARKET.refreshTicks, 6, () => {
-    const expired = sweepMarket();
+  rt2("meta-market", mark2.refreshTicks, 6, () => {
+    const expired = sm3();
     if (expired === 0) return;
     for (const player of world.getAllPlayers()) {
-      const returned = claimExpiredFor(player);
-      if (returned > 0) player.sendMessage(`рынок: просроченные объявления закрыты, предметы возвращены (${returned})`);
+      const retu = cef(player);
+      if (retu > 0) player.sendMessage(`рынок: просроченные объявления закрыты, предметы возвращены (${retu})`);
     }
   });
 
-  registerTask("meta-clans", META_TASKS.warSettleTicks, 14, () => {
-    syncMembers();
-    settleWars();
-    if (metaCount() > 0 && Math.random() < 0.05) pruneClans();
+  rt2("meta-clans", mt3.warSettleTicks, 14, () => {
+    sm4();
+    sw();
+    if (mc4() > 0 && Math.random() < 0.05) pc4();
   });
 
-  registerTask("meta-prune", META_TASKS.balancesPruneTicks, 6, () => {
-    const removed = pruneBalances(META_TASKS.balancesPruneInactiveDays);
-    if (removed > 0) log.info("meta", `кошельков убрано за неактивность: ${removed}`);
+  rt2("meta-prune", mt3.balancesPruneTicks, 6, () => {
+    const remo = pb(mt3.balancesPruneInactiveDays);
+    if (remo > 0) log.info("meta", `кошельков убрано за неактивность: ${remo}`);
   });
 
-  registerTask("meta-donor", DONATIONS.trailEveryTicks, 3, () => {
-    trailSweep();
+  rt2("meta-donor", dona.trailEveryTicks, 3, () => {
+    ts2();
   });
 
-  registerTask("meta-queue", META_TASKS.queueTicks, 3, () => {
-    queueTick();
+  rt2("meta-queue", mt3.queueTicks, 3, () => {
+    qt2();
   });
 
-  registerTask("meta-streaks", 600, 3, () => {
-    streakDecay();
+  rt2("meta-streaks", 600, 3, () => {
+    sd();
   });
 
-  // префикс над головой — производная от (кран, лучший ранг): пока задачу не гонять,
-  // поворот стоп-крана будет виден только после следующей смены косметики
-  registerTask("meta-ranks", 600, 2, () => {
-    const changed = syncRankTags();
-    if (changed > 0) log.debug("ranks", `префиксов обновлено: ${changed}`);
+      rt2("meta-ranks", 600, 2, () => {
+    const chan = syncRankTags();
+    if (chan > 0) log.debug("ranks", `префиксов обновлено: ${chan}`);
   });
 
-  registerTask("meta-ref", 600, 4, () => {
-    rewardSweep();
+  rt2("meta-ref", 600, 4, () => {
+    rs3();
   });
 
-  registerTask("meta-leaderboard", LEADERBOARD.flushTicks, 6, () => {
+  rt2("meta-leaderboard", lead.flushTicks, 6, () => {
     for (const player of world.getAllPlayers()) {
-      const doc = clanOf(player.id);
-      setClanTag(player.id, doc?.name ?? "");
-      updateTopRow(player);
+      const doc = co8(player.id);
+      sct(player.id, doc?.name ?? "");
+      utr(player);
     }
-    flushProgress();
-    const report = balancesReport();
-    if (report.some((line) => line.includes("заблокирована"))) notifyAdmins(`[eco] ${report[3]}`);
+    fp2();
+    const repo = br();
+    if (repo.some((line) => line.includes("заблокирована"))) na(`[eco] ${repo[3]}`);
   });
 };
 
-export const metaFlush = (): void => {
-  flushAll();
+export const mf = (): void => {
+  fa3();
 };
 
-export const metaStatusLines = (): string[] => [
-  ...ecoSummary(),
-  ...marketStats(),
-  ...balancesReport(),
-  ...storageReport(),
-  ...goalReport(),
-  ...referralReport().slice(0, 2),
+export const msl = (): string[] => [
+  ...es6(),
+  ...ms3(),
+  ...br(),
+  ...sr2(),
+  ...gr2(),
+  ...rr().slice(0, 2),
 ];
 
-export const metaAdminLines = (): string[] => [
+export const mal2 = (): string[] => [
   "эконом:",
-  ...ecoSummary().slice(0, 4),
+  ...es6().slice(0, 4),
   "рынок:",
-  ...marketStats(),
+  ...ms3(),
   "кейсы:",
-  ...caseStatsLines().slice(0, 4),
+  ...csl().slice(0, 4),
   "кланы:",
-  ...storageReport().slice(0, 4),
-  `кэш документов: ${clanCacheStats().docs}, грязных ${clanCacheStats().dirty}`,
+  ...sr2().slice(0, 4),
+  `кэш документов: ${ccs().docs}, грязных ${ccs().dirty}`,
   "ранги:",
   ...rankReport(),
   "донат:",
-  ...goalReport(),
-  ...disputeLines().slice(0, 3),
+  ...gr2(),
+  ...dl2().slice(0, 3),
   "приглашения:",
-  ...referralReport().slice(0, 5),
+  ...rr().slice(0, 5),
 ];
 
-export const metaTxLines = (count: number): string[] => txReport(count);
+export const mtl = (count: number): string[] => tr8(count);
 
-export const metaCaseLines = (count: number): string[] => recentCaseLog(count);
+export const mcl = (count: number): string[] => rcl(count);
 
-export const metaChangeParam = (path: string, value: string): { ok: boolean; message: string } => {
-  const result = changeEcoParam(path, value);
+export const mcp = (path: string, value: string): { ok: boolean; message: string } => {
+  const result = cep(path, value);
   audit("admin", "eco-set", path, result.message);
   return result;
 };
 
-export const metaResetConfig = (): string => {
-  resetEcoConfig();
+export const mrc = (): string => {
+  rec();
   audit("admin", "eco-reset", "config", "значения по умолчанию");
   return "конфиг экономики сброшен";
 };

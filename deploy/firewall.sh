@@ -2,66 +2,66 @@
 set -Eeuo pipefail
 
 ROOT="${ROOT:-/srv/swipecraft}"
-PROPS="$ROOT/server/server.properties"
+prop="$ROOT/server/server.properties"
 SSH_PORT="${SSH_PORT:-22}"
-ENGINE="${ENGINE:-auto}"
+engi="${engi:-auto}"
 DRY_RUN="${DRY_RUN:-0}"
 
 log() { printf '[firewall] %s\n' "$*"; }
 die() { printf '[firewall][error] %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 || "$DRY_RUN" == "1" ]] || die "запусти от root"
-[[ -f "$PROPS" ]] || die "нет $PROPS"
+[[ -f "$prop" ]] || die "нет $prop"
 
-TCP_PORT="$(grep -E '^server-port=' "$PROPS" | head -1 | cut -d= -f2 | tr -d '[:space:]')"
-UDP_SPEC="$(grep -E '^server-udp-ports=' "$PROPS" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
-TRANSPORT="$(grep -E '^transport=' "$PROPS" | head -1 | cut -d= -f2 | tr -d '[:space:]')"
+tp="$(grep -E '^server-port=' "$prop" | head -1 | cut -d= -f2 | tr -d '[:space:]')"
+us="$(grep -E '^server-udp-ports=' "$prop" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+tran="$(grep -E '^transport=' "$prop" | head -1 | cut -d= -f2 | tr -d '[:space:]')"
 
-[[ -n "$TCP_PORT" ]] || die "не смог прочитать server-port"
-[[ -n "$UDP_SPEC" ]] || die "не смог прочитать server-udp-ports"
-[[ "$TRANSPORT" == "nethernet" ]] || log "ВНИМАНИЕ: transport=$TRANSPORT, порты открываю как для nethernet"
+[[ -n "$tp" ]] || die "не смог прочитать server-port"
+[[ -n "$us" ]] || die "не смог прочитать server-udp-ports"
+[[ "$tran" == "nethernet" ]] || log "ВНИМАНИЕ: transport=$tran, порты открываю как для nethernet"
 
-public_spec="$UDP_SPEC"
-if [[ "$public_spec" == \[*\]* ]]; then
-  public_spec="$(printf '%s' "$public_spec" | sed -E 's/^\[[^]]*\]:([0-9-]+):([0-9-]+)$/\1/')"
-elif [[ "$public_spec" == *:*:* ]]; then
-  public_spec="$(printf '%s' "$public_spec" | awk -F: '{print $(NF-1)}')"
-elif [[ "$public_spec" == *:* ]]; then
-  public_spec="${public_spec%%:*}"
+ps3="$us"
+if [[ "$ps3" == \[*\]* ]]; then
+  ps3="$(printf '%s' "$ps3" | sed -E 's/^\[[^]]*\]:([0-9-]+):([0-9-]+)$/\1/')"
+elif [[ "$ps3" == *:*:* ]]; then
+  ps3="$(printf '%s' "$ps3" | awk -F: '{print $(NF-1)}')"
+elif [[ "$ps3" == *:* ]]; then
+  ps3="${ps3%%:*}"
 fi
 
-if [[ "$public_spec" =~ ^([0-9]+)-([0-9]+)$ ]]; then
+if [[ "$ps3" =~ ^([0-9]+)-([0-9]+)$ ]]; then
   UDP_LOW="${BASH_REMATCH[1]}"
   UDP_HIGH="${BASH_REMATCH[2]}"
-  UFW_UDP="$UDP_LOW:$UDP_HIGH/udp"
+  uu="$UDP_LOW:$UDP_HIGH/udp"
 else
-  UDP_LOW="$public_spec"
-  UDP_HIGH="$public_spec"
-  UFW_UDP="$public_spec/udp"
+  UDP_LOW="$ps3"
+  UDP_HIGH="$ps3"
+  uu="$ps3/udp"
 fi
 
-(( UDP_LOW >= 1 && UDP_HIGH <= 65535 && UDP_LOW <= UDP_HIGH )) || die "некорректный UDP-диапазон: $UDP_SPEC"
+(( UDP_LOW >= 1 && UDP_HIGH <= 65535 && UDP_LOW <= UDP_HIGH )) || die "некорректный UDP-диапазон: $us"
 
-log "TCP-сигналинг: $TCP_PORT/tcp, UDP-игровой: $UDP_LOW-$UDP_HIGH/udp, SSH: $SSH_PORT/tcp"
+log "TCP-сигналинг: $tp/tcp, UDP-игровой: $UDP_LOW-$UDP_HIGH/udp, SSH: $SSH_PORT/tcp"
 
-if [[ "$ENGINE" == "auto" ]]; then
-  if command -v ufw >/dev/null 2>&1; then ENGINE="ufw"; else ENGINE="nft"; fi
+if [[ "$engi" == "auto" ]]; then
+  if command -v ufw >/dev/null 2>&1; then engi="ufw"; else engi="nft"; fi
 fi
 
 if [[ "$DRY_RUN" == "1" ]]; then
   log "DRY_RUN: правила, которые были бы применены"
-  printf 'ufw allow %s/tcp # nethernet-signaling\nufw allow %s # nethernet-gameplay\nufw allow %s/tcp # ssh\n' "$TCP_PORT" "$UFW_UDP" "$SSH_PORT"
+  printf 'ufw allow %s/tcp # nethernet-signaling\nufw allow %s # nethernet-gameplay\nufw allow %s/tcp # ssh\n' "$tp" "$uu" "$SSH_PORT"
   log "проверка конфигурации пройдена"
   exit 0
 fi
 
-if [[ "$ENGINE" == "ufw" ]]; then
+if [[ "$engi" == "ufw" ]]; then
   ufw --force reset >/dev/null
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
   ufw allow "$SSH_PORT/tcp" comment 'ssh' >/dev/null
-  ufw allow "$TCP_PORT/tcp" comment 'nethernet-signaling' >/dev/null
-  ufw allow "$UFW_UDP" comment 'nethernet-gameplay' >/dev/null
+  ufw allow "$tp/tcp" comment 'nethernet-signaling' >/dev/null
+  ufw allow "$uu" comment 'nethernet-gameplay' >/dev/null
   ufw --force enable >/dev/null
   log "ufw применён"
   ufw status numbered
@@ -75,7 +75,7 @@ table inet swipecraft {
     ip protocol icmp accept
     ip6 nexthdr icmpv6 accept
     tcp dport $SSH_PORT accept
-    tcp dport $TCP_PORT accept
+    tcp dport $tp accept
     udp dport $UDP_LOW-$UDP_HIGH accept
   }
   chain forward {
@@ -91,4 +91,4 @@ EOF
 fi
 
 log "слушающие сокеты"
-ss -lntu | grep -E ":(${TCP_PORT}|${UDP_LOW})$|:(${UDP_LOW}-${UDP_HIGH})" || true
+ss -lntu | grep -E ":(${tp}|${UDP_LOW})$|:(${UDP_LOW}-${UDP_HIGH})" || true

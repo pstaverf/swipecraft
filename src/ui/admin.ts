@@ -1,25 +1,25 @@
 import { InputPermissionCategory, Player, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { safeRunAsync } from "../kernel/guard";
+import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { breakerReport } from "../kernel/guard";
+import { br2 } from "../kernel/guard";
 import { log } from "../kernel/logger";
-import { tickerReport } from "../kernel/ticker";
-import { clearBan, getProfile, setBanned } from "../meta/profiles";
-import { changeAcParam, acRuntimeSummary, acScores, getAcConfig, resetAcConfig } from "../security/anticheat";
-import { DETECTOR_IDS } from "../security/anticheat/config";
-import { audit, auditReport, recentAudit } from "../security/audit";
-import { borderInfo, borderRadius } from "../world/border";
-import { armWipe, disarmWipe, getSeason, seasonStatus } from "../world/season";
-import { labelIndex } from "./common";
-import { isAdmin, openMenu } from "./menu";
-import { openMetaAdmin } from "./admin-meta";
+import { tr2 } from "../kernel/ticker";
+import { cb4, gp2, sb4 } from "../meta/profiles";
+import { cap2, acRuntimeSummary, acScores, getAcConfig, rac } from "../security/anticheat";
+import { di2 } from "../security/anticheat/config";
+import { audit, ar4, ra } from "../security/audit";
+import { bi3, br3 } from "../world/border";
+import { aw2, dw2, gs3, ss4 } from "../world/season";
+import { li } from "./common";
+import { ia3, om4 } from "./menu";
+import { oma3 } from "./admin-meta";
 import "./messages";
-import { EVENT_IDS, eventName, eventsStatus, startEvent, stopEvent } from "../events/manager";
+import { ei2, en4, es4, se3, se4 } from "../events/manager";
 
-const DETECTORS = DETECTOR_IDS;
+const dete = di2;
 
-const kickPlayer = (player: Player, reason: string): void => {
+const kp = (player: Player, reason: string): void => {
   try {
     player.runCommand(`kick @s ${reason}`.slice(0, 250));
     return;
@@ -32,7 +32,7 @@ const kickPlayer = (player: Player, reason: string): void => {
   }
 };
 
-const freezePlayer = (player: Player): void => {
+const fp4 = (player: Player): void => {
   try {
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
@@ -42,7 +42,7 @@ const freezePlayer = (player: Player): void => {
   }
 };
 
-const unfreezePlayer = (player: Player): void => {
+const up = (player: Player): void => {
   try {
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
@@ -51,15 +51,15 @@ const unfreezePlayer = (player: Player): void => {
   }
 };
 
-export const openAdminPanel = async (player: Player): Promise<void> => {
-  if (!isAdmin(player)) {
+export const oap = async (player: Player): Promise<void> => {
+  if (!ia3(player)) {
     player.sendMessage(t(player, "admin.noPermission"));
     return;
   }
-  await safeRunAsync("ui:admin", async () => {
+  await sra("ui:admin", async () => {
     const form = new ActionFormData()
       .title(t(player, "admin.title"))
-      .body(seasonStatus())
+      .body(ss4())
       .button(t(player, "admin.anticheat"))
       .button(t(player, "admin.config"))
       .button(t(player, "admin.audit"))
@@ -76,40 +76,40 @@ export const openAdminPanel = async (player: Player): Promise<void> => {
 
     switch (response.selection) {
       case 0:
-        await openScores(player);
+        await os2(player);
         return;
       case 1:
-        await openConfig(player);
+        await oc3(player);
         return;
       case 2:
-        await openAudit(player);
+        await oa2(player);
         return;
       case 3:
-        await openSanctions(player);
+        await os(player);
         return;
       case 4:
-        await openSeason(player);
+        await os4(player);
         return;
       case 5:
-        await openBorder(player);
+        await ob(player);
         return;
       case 6:
-        await openEvents(player);
+        await oe(player);
         return;
       case 7:
-        await openMetaAdmin(player);
+        await oma3(player);
         return;
       case 8:
-        await openModules(player);
+        await om2(player);
         return;
       default:
-        await openMenu(player);
+        await om4(player);
     }
   });
 };
 
-const openScores = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:scores", async () => {
+const os2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:scores", async () => {
     const scores = acScores();
     if (scores.length === 0) {
       player.sendMessage(t(player, "admin.noScores"));
@@ -121,24 +121,24 @@ const openScores = async (player: Player): Promise<void> => {
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
     if (response.selection >= scores.length) {
-      await openAdminPanel(player);
+      await oap(player);
       return;
     }
-    const selected = scores[response.selection];
-    if (!selected) return;
-    const target = world.getAllPlayers().find((candidate) => candidate.name === selected.name);
+    const sele = scores[response.selection];
+    if (!sele) return;
+    const target = world.getAllPlayers().find((cand3) => cand3.name === sele.name);
     if (!target) return;
-    await openPlayerActions(player, target);
+    await opa(player, target);
   });
 };
 
-const openPlayerActions = async (admin: Player, target: Player): Promise<void> => {
-  const profile = getProfile(target);
-  await safeRunAsync("ui:admin:player", async () => {
+const opa = async (admin: Player, target: Player): Promise<void> => {
+  const prof = gp2(target);
+  await sra("ui:admin:player", async () => {
     const form = new ActionFormData()
       .title(target.name)
       .body(
-        `скор: ${Math.round(profile.acScore)}\nфлаги: ${Object.entries(profile.flags)
+        `скор: ${Math.round(prof.acScore)}\nфлаги: ${Object.entries(prof.flags)
           .map(([key, value]) => `${key}:${value}`)
           .join(" ")}`,
       )
@@ -152,38 +152,38 @@ const openPlayerActions = async (admin: Player, target: Player): Promise<void> =
     if (response.canceled || response.selection === undefined) return;
     switch (response.selection) {
       case 0:
-        kickPlayer(target, "manual moderation");
+        kp(target, "manual moderation");
         audit(admin.name, "kick", target.name, "вручную из админ-меню");
         break;
       case 1:
-        setBanned(target, "manual moderation", 0);
+        sb4(target, "manual moderation", 0);
         audit(admin.name, "ban", target.name, "вручную из админ-меню");
-        kickPlayer(target, "banned");
+        kp(target, "banned");
         break;
       case 2:
-        freezePlayer(target);
+        fp4(target);
         break;
       case 3:
-        clearBan(target);
+        cb4(target);
         audit(admin.name, "unban", target.name, "вручную из админ-меню");
         break;
       default:
-        await openAdminPanel(admin);
+        await oap(admin);
         return;
     }
     admin.sendMessage(t(admin, "admin.done"));
   });
 };
 
-const openConfig = async (player: Player): Promise<void> => {
+const oc3 = async (player: Player): Promise<void> => {
   const config = getAcConfig();
-  await safeRunAsync("ui:admin:config", async () => {
+  await sra("ui:admin:config", async () => {
     const form = new ModalFormData()
       .title(t(player, "admin.config"))
       .slider(t(player, "admin.ac.threshold"), 10, 200, { defaultValue: config.threshold, valueStep: 5 })
       .slider(t(player, "admin.ac.decay"), 0, 20, { defaultValue: config.decayPerMinute, valueStep: 1 })
       .slider(t(player, "admin.ac.cooldown"), 30, 1800, { defaultValue: Math.round(config.alertCooldownMs / 1000), valueStep: 30 })
-      .dropdown(t(player, "admin.ac.detector"), [...DETECTORS], { defaultValueIndex: 0 })
+      .dropdown(t(player, "admin.ac.detector"), [...dete], { defaultValueIndex: 0 })
       .slider(t(player, "admin.ac.weight"), 1, 50, { defaultValue: 12, valueStep: 1 })
       .slider(t(player, "admin.ac.hits"), 1, 40, { defaultValue: 3, valueStep: 1 })
       .slider(t(player, "admin.ac.tolerance"), 0, 40, { defaultValue: 12, valueStep: 1 })
@@ -194,69 +194,67 @@ const openConfig = async (player: Player): Promise<void> => {
     if (response.canceled || !response.formValues) return;
 
     const values = response.formValues;
-    const applied = [
-      changeAcParam("threshold", String(values[0])),
-      changeAcParam("decayPerMinute", String(values[1])),
-      changeAcParam("alertCooldownMs", String(Number(values[2]) * 1000)),
+    const appl = [
+      cap2("threshold", String(values[0])),
+      cap2("decayPerMinute", String(values[1])),
+      cap2("alertCooldownMs", String(Number(values[2]) * 1000)),
     ];
-    const detector = DETECTORS[labelIndex(DETECTORS, values[3])];
+    const detector = dete[li(dete, values[3])];
     if (detector !== undefined) {
-      applied.push(
-        changeAcParam(`detectors.${detector}.weight`, String(values[4])),
-        changeAcParam(`detectors.${detector}.hits`, String(values[5])),
-        changeAcParam(`detectors.${detector}.tolerance`, String(Number(values[6]) / 10)),
-        changeAcParam(`detectors.${detector}.enabled`, values[7] ? "true" : "false"),
+      appl.push(
+        cap2(`detectors.${detector}.weight`, String(values[4])),
+        cap2(`detectors.${detector}.hits`, String(values[5])),
+        cap2(`detectors.${detector}.tolerance`, String(Number(values[6]) / 10)),
+        cap2(`detectors.${detector}.enabled`, values[7] ? "true" : "false"),
       );
     }
-    // часть полей у limits-детекторов применить нельзя — молчать об этом значит врать
-    // админу «сохранено», поэтому отказы собираются в одно сообщение
-    const failed = applied.filter((row) => !row.ok);
+            const fail = appl.filter((row) => !row.ok);
     player.sendMessage(
-      failed.length === 0
+      fail.length === 0
         ? t(player, "admin.saved")
-        : t(player, "admin.ac.partial", { count: failed.length, detail: failed.map((row) => row.message).join("; ").slice(0, 240) }),
+        : t(player, "admin.ac.partial", { count: fail.length, detail: fail.map((row) => row.message).join("; ").slice(0, 240) }),
     );
     player.sendMessage(acRuntimeSummary().slice(0, 4).join("\n"));
   });
 };
 
-const openAudit = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:audit", async () => {
-    const entries = recentAudit(12);
-    const body = entries.length === 0 ? t(player, "admin.auditEmpty") : auditReport(12).join("\n");
+const oa2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:audit", async () => {
+    const entries = ra(12);
+    const body = entries.length === 0 ? t(player, "admin.auditEmpty") : ar4(12).join("\n");
     const form = new ActionFormData().title(t(player, "admin.audit")).body(body).button(t(player, "common.back"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
-    await openAdminPanel(player);
+    await oap(player);
   });
 };
 
-const openSanctions = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:sanctions", async () => {
+const os = async (player: Player): Promise<void> => {
+  await sra("ui:admin:sanctions", async () => {
     const players = world.getAllPlayers();
     if (players.length === 0) {
       player.sendMessage(t(player, "admin.playerNotFound"));
       return;
     }
     const form = new ActionFormData().title(t(player, "admin.sanctions"));
-    for (const target of players) form.button(`${target.name}\nскор ${getProfile(target).acScore}`);
+    for (const target of players) form.button(`${target.name}\nскор ${gp2(target).acScore}`);
     form.button(t(player, "common.back"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
     if (response.selection >= players.length) {
-      await openAdminPanel(player);
+      await oap(player);
       return;
     }
-    await openPlayerActions(player, players[response.selection]);
+    await opa(player, players[response.selection]);
   });
 };
 
-const openSeason = async (player: Player): Promise<void> => {
-  const season = getSeason();
-  await safeRunAsync("ui:admin:season", async () => {
+const os4 = async (player: Player): Promise<void> => {
+  const season = gs3();
+  await sra("ui:admin:season", async () => {
     const form = new ActionFormData()
       .title(t(player, "admin.season"))
-      .body(`${seasonStatus()}\nкод: ${season.code || "-"}`)
+      .body(`${ss4()}\nкод: ${season.code || "-"}`)
       .button(t(player, "admin.armed"))
       .button(t(player, "admin.disarm"))
       .button(t(player, "common.back"));
@@ -264,77 +262,77 @@ const openSeason = async (player: Player): Promise<void> => {
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
     if (response.selection === 0) {
-      const modal = new ModalFormData()
+      const moda = new ModalFormData()
         .title(t(player, "admin.confirmCode"))
         .textField("Введи WIPE для подтверждения", "WIPE", { defaultValue: "" })
         .submitButton(t(player, "admin.done"));
-      const modalResponse = await modal.show(player);
-      if (modalResponse.canceled || !modalResponse.formValues) return;
-      const confirmation = String(modalResponse.formValues[0] ?? "");
-      const result = armWipe(player, confirmation);
+      const mr = await moda.show(player);
+      if (mr.canceled || !mr.formValues) return;
+      const conf = String(mr.formValues[0] ?? "");
+      const result = aw2(player, conf);
       player.sendMessage(result.ok ? `${t(player, "admin.armed")}\nкод: ${result.code}` : "нужно ввести WIPE");
       return;
     }
     if (response.selection === 1) {
-      disarmWipe(player, "manual");
+      dw2(player, "manual");
       player.sendMessage(t(player, "season.disarmed"));
       return;
     }
-    await openAdminPanel(player);
+    await oap(player);
   });
 };
 
-const openBorder = async (player: Player): Promise<void> => {
-  const info = borderInfo();
-  await safeRunAsync("ui:admin:border", async () => {
+const ob = async (player: Player): Promise<void> => {
+  const info = bi3();
+  await sra("ui:admin:border", async () => {
     const form = new ActionFormData()
       .title(t(player, "admin.border"))
       .body(
-        `радиус: ${borderRadius()}\nнеделя: ${info.week}\nобновлено: ${new Date(info.updatedAt).toISOString().slice(0, 16).replace("T", " ")}`,
+        `радиус: ${br3()}\nнеделя: ${info.week}\nобновлено: ${new Date(info.updatedAt).toISOString().slice(0, 16).replace("T", " ")}`,
       )
       .button(t(player, "common.back"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
-    await openAdminPanel(player);
+    await oap(player);
   });
 };
 
-const openEvents = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:events", async () => {
-    const form = new ActionFormData().title(t(player, "admin.events")).body(eventsStatus().join("\n"));
-    for (const id of EVENT_IDS) form.button(`▶ ${eventName(id)}`);
+const oe = async (player: Player): Promise<void> => {
+  await sra("ui:admin:events", async () => {
+    const form = new ActionFormData().title(t(player, "admin.events")).body(es4().join("\n"));
+    for (const id of ei2) form.button(`▶ ${en4(id)}`);
     form.button(t(player, "admin.eventStop"));
     form.button(t(player, "common.back"));
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
-    if (response.selection < EVENT_IDS.length) {
-      const id = EVENT_IDS[response.selection];
-      const message = startEvent(id, true, player.name);
+    if (response.selection < ei2.length) {
+      const id = ei2[response.selection];
+      const message = se3(id, true, player.name);
       player.sendMessage(message);
       audit(player.name, "event-start-ui", id, "из админ-меню");
       return;
     }
-    if (response.selection === EVENT_IDS.length) {
-      player.sendMessage(stopEvent(player.name));
+    if (response.selection === ei2.length) {
+      player.sendMessage(se4(player.name));
       return;
     }
-    await openAdminPanel(player);
+    await oap(player);
   });
 };
 
-const openModules = async (player: Player): Promise<void> => {
-  await safeRunAsync("ui:admin:modules", async () => {
-    const body = [...tickerReport(), ...breakerReport()].join("\n").slice(0, 900);
+const om2 = async (player: Player): Promise<void> => {
+  await sra("ui:admin:modules", async () => {
+    const body = [...tr2(), ...br2()].join("\n").slice(0, 900);
     const form = new ActionFormData().title(t(player, "admin.modules")).body(body || "-").button(t(player, "common.back"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) return;
-    await openAdminPanel(player);
+    await oap(player);
   });
 };
 
-export const adminResetAcConfig = (): void => {
-  resetAcConfig();
+export const arac = (): void => {
+  rac();
 };
 
-export const findByTag = (tag: string): Player[] => world.getAllPlayers().filter((candidate) => candidate.hasTag(tag));
+export const fbt = (tag: string): Player[] => world.getAllPlayers().filter((cand3) => cand3.hasTag(tag));
