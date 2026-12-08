@@ -1,17 +1,17 @@
 import { Player, Vector3 } from "@minecraft/server";
 
-export const clam2 = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+export const clmp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-export const d2 = (a: Vector3, b: Vector3): number => Math.hypot(a.x - b.x, a.z - b.z);
+export const distance2d = (a: Vector3, b: Vector3): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-export const d3 = (a: Vector3, b: Vector3): number =>
+export const dstn = (a: Vector3, b: Vector3): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-let is6 = 0;
+let idse = 0;
 
 export const uniqueId = (prefix: string): string => {
-  is6 += 1;
-  return `${prefix}${Date.now().toString(36)}${is6.toString(36)}`;
+  idse += 1;
+  return `${prefix}${Date.now().toString(36)}${idse.toString(36)}`;
 };
 
 export const ri = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
@@ -22,7 +22,7 @@ export const rpir = (minRadius: number, maxRadius: number): { x: number; z: numb
   return { x: Math.round(Math.cos(angl) * radius), z: Math.round(Math.sin(angl) * radius) };
 };
 
-export const fd2 = (ms: number): string => {
+export const frmt = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(total / 86400);
   const hours = Math.floor((total % 86400) / 3600);
@@ -34,7 +34,7 @@ export const fd2 = (ms: number): string => {
   return `${seconds}с`;
 };
 
-export const fc3 = (ms: number): string => {
+export const fc2 = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
@@ -43,13 +43,13 @@ export const fc3 = (ms: number): string => {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 };
 
-export const si6 = (id: string): string => id.slice(0, 8);
+export const shrt = (id: string): string => id.slice(0, 8);
 
-export const dm2 = 86_400_000;
+export const DAY_MS = 86_400_000;
 
-export const di4 = (now: number = Date.now()): number => Math.floor(now / dm2);
+export const dayi = (now: number = Date.now()): number => Math.floor(now / DAY_MS);
 
-export const im2 = (player: Player): boolean => {
+export const ismo = (player: Player): boolean => {
   try {
     return player.clientSystemInfo.platformType === "Mobile";
   } catch {
@@ -57,16 +57,16 @@ export const im2 = (player: Player): boolean => {
   }
 };
 
-export const ck3 = (x: number, z: number): string => `${Math.floor(x / 16)}:${Math.floor(z / 16)}`;
+export const chnk = (x: number, z: number): string => `${Math.floor(x / 16)}:${Math.floor(z / 16)}`;
 
 export const medi = (values: number[]): number => {
   if (values.length === 0) return 0;
-  const sort2 = [...values].sort((a, b) => a - b);
-  const midd = Math.floor(sort2.length / 2);
-  return sort2.length % 2 === 0 ? (sort2[midd - 1] + sort2[midd]) / 2 : sort2[midd];
+  const srtd = [...values].sort((a, b) => a - b);
+  const midd = Math.floor(srtd.length / 2);
+  return srtd.length % 2 === 0 ? (srtd[midd - 1] + srtd[midd]) / 2 : srtd[midd];
 };
 
-export const sd6 = (values: number[]): number => {
+export const stdd = (values: number[]): number => {
   if (values.length < 2) return 0;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const vari = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;

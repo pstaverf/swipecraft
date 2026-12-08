@@ -112,8 +112,8 @@ if command -v nmap >/dev/null 2>&1; then
     mid=$((UDP_LOW + (UDP_HIGH - UDP_LOW) / 2))
     sp="$UDP_LOW-$((UDP_LOW + 4)),$mid-$((mid + 4)),$((UDP_HIGH - 4))-$UDP_HIGH"
   fi
-  no3="$(nmap -sU -Pn -T4 --max-retries 1 --max-rtt-timeout 400ms --host-timeout 90s -p "$sp" "$HOST" 2>/dev/null || true)"
-  if printf '%s' "$no3" | grep -qE 'open\|filtered|open '; then
+  nmp="$(nmap -sU -Pn -T4 --max-retries 1 --max-rtt-timeout 400ms --host-timeout 90s -p "$sp" "$HOST" 2>/dev/null || true)"
+  if printf '%s' "$nmp" | grep -qE 'open\|filtered|open '; then
     unk "UDP-порты отвечают как open|filtered — это норма для NetherNet, достоверно подтверждается только входом игрока"
   else
     unk "UDP-проба не дала однозначного результата"

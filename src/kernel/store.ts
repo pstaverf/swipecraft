@@ -1,16 +1,16 @@
 import { Player, world } from "@minecraft/server";
-import { conf3 } from "../config";
+import { CONFIG } from "../config";
 import { log } from "./logger";
 
-const chunkSize = conf3.store.chunkSize;
+const chunkSize = CONFIG.store.chunkSize;
 
-const ck4 = (key: string): string => `${key}:n`;
+const cntk = (key: string): string => `${key}:n`;
 
-export const swj = (key: string, value: unknown): void => {
+export const saveWorldJson = (key: string, value: unknown): void => {
   const text = JSON.stringify(value);
   const total = Math.max(1, Math.ceil(text.length / chunkSize));
-  const prev = world.getDynamicProperty(ck4(key));
-  const pc = typeof prev === "number" ? prev : 0;
+  const previous = world.getDynamicProperty(cntk(key));
+  const pc = typeof previous === "number" ? previous : 0;
   for (let index = 0; index < total; index += 1) {
     world.setDynamicProperty(`${key}:${index}`, text.slice(index * chunkSize, (index + 1) * chunkSize));
   }
@@ -19,12 +19,12 @@ export const swj = (key: string, value: unknown): void => {
       world.setDynamicProperty(`${key}:${index}`, undefined);
     }
   }
-  world.setDynamicProperty(ck4(key), total);
+  world.setDynamicProperty(cntk(key), total);
 };
 
 export const lwj = <T>(key: string, fall: T): T => {
   try {
-    const cv = world.getDynamicProperty(ck4(key));
+    const cv = world.getDynamicProperty(cntk(key));
     const count = typeof cv === "number" ? cv : 0;
     if (count <= 0) return fall;
     let text = "";
@@ -41,12 +41,12 @@ export const lwj = <T>(key: string, fall: T): T => {
 };
 
 export const cwj = (key: string): void => {
-  const prev = world.getDynamicProperty(ck4(key));
-  const pc = typeof prev === "number" ? prev : 0;
+  const previous = world.getDynamicProperty(cntk(key));
+  const pc = typeof previous === "number" ? previous : 0;
   for (let index = 0; index < pc; index += 1) {
     world.setDynamicProperty(`${key}:${index}`, undefined);
   }
-  world.setDynamicProperty(ck4(key), undefined);
+  world.setDynamicProperty(cntk(key), undefined);
 };
 
 export const spj = (player: Player, key: string, value: unknown): void => {

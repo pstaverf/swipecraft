@@ -34,7 +34,7 @@ npm ci
 npm run check         # tsc --noEmit по @minecraft/server 2.11.0
 npm run stability     # 134 headless-проверки мета-слоя, UI, команд, модов мира и таблицы статуса на моке Script API
 npm run soak          # стресс/фазз: до 60 игроков, 23 инварианта состояния после каждого раунда (docs/QA-SOAK.md)
-npm run check:deploy  # 14 проверок скриптов деплоя на временной «установке» в /tmp, без root
+npm run check:deploy  # 18 проверок скриптов деплоя на временной «установке» в /tmp, без root
 npm run build         # esbuild -> packs/behavior_pack/scripts/main.js
 npm run pack          # .mcpack + .mcaddon для ручной проверки на клиенте
 bash deploy/deploy-packs.sh   # разложить паки, привязать их к миру, при RESTART=1 перезапустить
@@ -81,6 +81,7 @@ bash deploy/deploy-packs.sh   # разложить паки, привязать 
 - `docs/INTERNALS.md` — что стояло за комментариями в коде: архив обоснований по модулям.
 - `docs/HOSTING.md` — расчёт ресурсов, варианты хостинга, сетевые требования NetherNet.
 - `docs/DEPLOY.md` — установка, проверка портов, бэкапы, мониторинг, диагностика входа.
+- `docs/RUN.md` — инструкция по запуску: с нуля, первый старт, повседневные команды, типовые отказы.
 - `docs/SERVER-PROPERTIES.md` — каждый ключ конфигурации с обоснованием.
 - `docs/ANTICHEAT.md` — детекты, окна допуска, надёжность, горячая правка конфига.
 - `docs/ANTIDUPE.md` — таблица векторов дюпа и что из них закрывается скриптом.

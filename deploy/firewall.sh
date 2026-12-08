@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="${ROOT:-/srv/swipecraft}"
 prop="$ROOT/server/server.properties"
 SSH_PORT="${SSH_PORT:-22}"
-engi="${engi:-auto}"
+ENGINE="${ENGINE:-auto}"
 DRY_RUN="${DRY_RUN:-0}"
 
 log() { printf '[firewall] %s\n' "$*"; }
@@ -21,31 +21,31 @@ tran="$(grep -E '^transport=' "$prop" | head -1 | cut -d= -f2 | tr -d '[:space:]
 [[ -n "$us" ]] || die "не смог прочитать server-udp-ports"
 [[ "$tran" == "nethernet" ]] || log "ВНИМАНИЕ: transport=$tran, порты открываю как для nethernet"
 
-ps3="$us"
-if [[ "$ps3" == \[*\]* ]]; then
-  ps3="$(printf '%s' "$ps3" | sed -E 's/^\[[^]]*\]:([0-9-]+):([0-9-]+)$/\1/')"
-elif [[ "$ps3" == *:*:* ]]; then
-  ps3="$(printf '%s' "$ps3" | awk -F: '{print $(NF-1)}')"
-elif [[ "$ps3" == *:* ]]; then
-  ps3="${ps3%%:*}"
+publ="$us"
+if [[ "$publ" == \[*\]* ]]; then
+  publ="$(printf '%s' "$publ" | sed -E 's/^\[[^]]*\]:([0-9-]+):([0-9-]+)$/\1/')"
+elif [[ "$publ" == *:*:* ]]; then
+  publ="$(printf '%s' "$publ" | awk -F: '{print $(NF-1)}')"
+elif [[ "$publ" == *:* ]]; then
+  publ="${publ%%:*}"
 fi
 
-if [[ "$ps3" =~ ^([0-9]+)-([0-9]+)$ ]]; then
+if [[ "$publ" =~ ^([0-9]+)-([0-9]+)$ ]]; then
   UDP_LOW="${BASH_REMATCH[1]}"
   UDP_HIGH="${BASH_REMATCH[2]}"
   uu="$UDP_LOW:$UDP_HIGH/udp"
 else
-  UDP_LOW="$ps3"
-  UDP_HIGH="$ps3"
-  uu="$ps3/udp"
+  UDP_LOW="$publ"
+  UDP_HIGH="$publ"
+  uu="$publ/udp"
 fi
 
 (( UDP_LOW >= 1 && UDP_HIGH <= 65535 && UDP_LOW <= UDP_HIGH )) || die "некорректный UDP-диапазон: $us"
 
 log "TCP-сигналинг: $tp/tcp, UDP-игровой: $UDP_LOW-$UDP_HIGH/udp, SSH: $SSH_PORT/tcp"
 
-if [[ "$engi" == "auto" ]]; then
-  if command -v ufw >/dev/null 2>&1; then engi="ufw"; else engi="nft"; fi
+if [[ "$ENGINE" == "auto" ]]; then
+  if command -v ufw >/dev/null 2>&1; then ENGINE="ufw"; else ENGINE="nft"; fi
 fi
 
 if [[ "$DRY_RUN" == "1" ]]; then
@@ -55,7 +55,7 @@ if [[ "$DRY_RUN" == "1" ]]; then
   exit 0
 fi
 
-if [[ "$engi" == "ufw" ]]; then
+if [[ "$ENGINE" == "ufw" ]]; then
   ufw --force reset >/dev/null
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null

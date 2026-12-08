@@ -56,12 +56,12 @@ vr="$(manifest_field "$mr" version)"
 log "behavior pack:  $ub $vb"
 log "resource pack:  $ur $vr"
 
-ln3="$(grep -E '^level-name=' "$prop" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
-wd="$ROOT/server/worlds/$ln3"
-if [[ -z "$ln3" ]]; then
+leve="$(grep -E '^level-name=' "$prop" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+wd="$ROOT/server/worlds/$leve"
+if [[ -z "$leve" ]]; then
   warn "в $prop нет level-name — привязку паков пропускаю"
 elif [[ ! -d "$wd" ]]; then
-  log "мир $ln3 ещё не создан (первый запускает его сам): после старта выполни $0 повторно"
+  log "мир $leve ещё не создан (первый запускает его сам): после старта выполни $0 повторно"
 else
   [[ -w "$wd" ]] || die "нет прав на запись в $wd — запусти через sudo -E (обычный sudo выбрасывает ROOT/BDS_OWNER из окружения)"
   if [[ "$DRY_RUN" == "1" ]]; then
@@ -75,7 +75,7 @@ else
     chown_or_warn "$file"
     grep -q "$want" "$file" || die "записал $file, а uuid в нём не вижу"
   done
-  log "паки подключены к миру $ln3"
+  log "паки подключены к миру $leve"
 fi
 
 if [[ "$DRY_RUN" == "1" ]]; then

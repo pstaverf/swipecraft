@@ -1,4 +1,4 @@
-import { ad } from "../kernel/i18n";
+import { addDict } from "../kernel/i18n";
 
 const ru: Record<string, string> = {
   "eco.amount.invalid": "Нужно целое число больше нуля.",
@@ -536,5 +536,5 @@ const en: Record<string, string> = {
   "rank.top.empty": "Nobody online has a rank.",
 };
 
-ad("ru", ru);
-ad("en", en);
+addDict("ru", ru);
+addDict("en", en);

@@ -1,6 +1,6 @@
-import type { ci2, pm2 } from "../types/domain";
+import type { clns, PlayerMeta } from "../types/domain";
 
-export const cpm = (name: string): pm2 => ({
+export const cpm = (name: string): PlayerMeta => ({
   name,
   updatedAt: Date.now(),
   joinedAt: Date.now(),
@@ -50,7 +50,7 @@ export const cpm = (name: string): pm2 => ({
   donBlockReason: "",
 });
 
-export const eci = (): ci2 => ({
+export const eci = (): clns => ({
   clanIds: [],
   byPlayer: {},
   names: {},

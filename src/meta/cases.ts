@@ -1,24 +1,24 @@
 import { ItemStack, Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { lwj, swj } from "../kernel/store";
-import { clam2 } from "../kernel/util";
+import { lwj, saveWorldJson } from "../kernel/store";
+import { clmp } from "../kernel/util";
 import { audit } from "../security/audit";
-import { ce2, case2, mk2, rc4, rl3 } from "./config";
+import { CASE_ECONOMY, css, mtk, rari, rrt } from "./config";
 import { burn, getTunables, metaOf, pk } from "./economy";
-import { md3 } from "./balances";
+import { markDirty } from "./balances";
 import { di } from "./market";
 import "./messages";
-import type { ce5, ci7, cle, rari, si2 } from "../types/domain";
+import type { csnt, ci2, cle, rar2, seri } from "../types/domain";
 
-export interface cs10 {
+export interface csst {
   pulls: number;
   byCase: Record<string, number>;
   byRarity: Record<string, number>;
   byItem: Record<string, number>;
 }
 
-export interface or4 {
+export interface pnrs {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
@@ -26,77 +26,77 @@ export interface or4 {
 }
 
 let caseLog: cle[] = [];
-let stat3: cs10 = { pulls: 0, byCase: {}, byRarity: {}, byItem: {} };
+let stats: csst = { pulls: 0, byCase: {}, byRarity: {}, byItem: {} };
 let dirty = false;
 
-const rl2 = 5;
+const rndm = 5;
 
-const wo2 = (entry: ce5): number => Math.max(0, entry.weight);
+const wo = (entry: csnt): number => Math.max(0, entry.weight);
 
-export const pw2 = (pool: ce5[]): number => pool.reduce((sum, entry) => sum + wo2(entry), 0);
+export const plwg = (pool: csnt[]): number => pool.reduce((sum, entry) => sum + wo(entry), 0);
 
-export const oo4 = (caseId: ci7): { entry: ce5; percent: number }[] => {
-  const def = case2[caseId];
-  const total = pw2(def.pool);
+export const ddsf = (caseId: ci2): { entry: csnt; percent: number }[] => {
+  const def = css[caseId];
+  const total = plwg(def.pool);
   if (total <= 0) return [];
-  return def.pool.map((entry) => ({ entry, percent: (wo2(entry) / total) * 100 }));
+  return def.pool.map((entry) => ({ entry, percent: (wo(entry) / total) * 100 }));
 };
 
-export const ro = (caseId: ci7): { rarity: rari; percent: number }[] => {
-  const total = pw2(case2[caseId].pool);
-  const merg = new Map<rari, number>();
+export const ro = (caseId: ci2): { rarity: rar2; percent: number }[] => {
+  const total = plwg(css[caseId].pool);
+  const mrgd = new Map<rar2, number>();
   if (total <= 0) return [];
-  for (const entry of case2[caseId].pool) {
-    merg.set(entry.rarity, (merg.get(entry.rarity) ?? 0) + wo2(entry));
+  for (const entry of css[caseId].pool) {
+    mrgd.set(entry.rarity, (mrgd.get(entry.rarity) ?? 0) + wo(entry));
   }
-  return [...merg.entries()]
+  return [...mrgd.entries()]
     .map(([rarity, weight]) => ({ rarity, percent: (weight / total) * 100 }))
     .sort((left, righ) => righ.percent - left.percent);
 };
 
-export const cp4 = (caseId: ci7): { coins: number; keys: number } => {
+export const cspr = (caseId: ci2): { coins: number; keys: number } => {
   const percent = getTunables().casePricePercent;
   return {
-    coins: Math.round((case2[caseId].priceCoins * clam2(percent, 10, 400)) / 100),
-    keys: case2[caseId].priceKeys,
+    coins: Math.round((css[caseId].priceCoins * clmp(percent, 10, 400)) / 100),
+    keys: css[caseId].priceKeys,
   };
 };
 
-export const ol2 = (view2: Player, caseId: ci7): string[] => {
-  const lines = [t(view2, "case.odds.header", { case: case2[caseId].label, rolls: case2[caseId].rolls })];
+export const oddsLines = (vwr: Player, caseId: ci2): string[] => {
+  const lines = [t(vwr, "case.odds.header", { case: css[caseId].label, rolls: css[caseId].rolls })];
   for (const row of ro(caseId)) {
-    lines.push(t(view2, "case.odds.rarity", { color: rc4[row.rarity], rarity: rl3[row.rarity], percent: row.percent.toFixed(2) }));
+    lines.push(t(vwr, "case.odds.rarity", { color: rari[row.rarity], rarity: rrt[row.rarity], percent: row.percent.toFixed(2) }));
   }
-  for (const row of oo4(caseId)) {
+  for (const row of ddsf(caseId)) {
     lines.push(
-      t(view2, "case.odds.entry", {
-        color: rc4[row.entry.rarity],
+      t(vwr, "case.odds.entry", {
+        color: rari[row.entry.rarity],
         item: row.entry.item.replace("minecraft:", ""),
         min: row.entry.min,
         max: row.entry.max > row.entry.min ? `-${row.entry.max}` : "",
         percent: row.percent.toFixed(2),
-        enchant: row.entry.enchant && row.entry.enchant.length > 0 ? t(view2, "case.odds.enchant") : "",
+        enchant: row.entry.enchant && row.entry.enchant.length > 0 ? t(vwr, "case.odds.enchant") : "",
       }),
     );
   }
   return lines;
 };
 
-const roll = (pool: ce5[]): ce5 | undefined => {
-  const total = pw2(pool);
+const roll = (pool: csnt[]): csnt | undefined => {
+  const total = plwg(pool);
   if (total <= 0) return undefined;
-  let tick2 = Math.random() * total;
+  let tckt = Math.random() * total;
   for (const entry of pool) {
-    tick2 -= wo2(entry);
-    if (tick2 > 0) continue;
+    tckt -= wo(entry);
+    if (tckt > 0) continue;
     return entry;
   }
   return pool[pool.length - 1];
 };
 
-const bi4 = (entry: ce5): ItemStack | undefined => {
+const buil = (entry: csnt): ItemStack | undefined => {
   const amount = entry.max > entry.min ? entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1)) : entry.min;
-  const data: si2 = { typeId: entry.item, amount };
+  const data: seri = { typeId: entry.item, amount };
   if (entry.enchant && entry.enchant.length > 0) data.enchant = entry.enchant;
   return di(data);
 };
@@ -108,8 +108,8 @@ const give = (player: Player, stack: ItemStack): void => {
       player.dimension.spawnItem(stack, player.location);
       return;
     }
-    const left3 = container.addItem(stack);
-    if (left3) player.dimension.spawnItem(left3, player.location);
+    const lef2 = container.addItem(stack);
+    if (lef2) player.dimension.spawnItem(lef2, player.location);
   } catch (error) {
     log.error("cases", `выдача ${stack.typeId}: ${String(error)}`);
     try {
@@ -120,43 +120,43 @@ const give = (player: Player, stack: ItemStack): void => {
   }
 };
 
-const pl4 = (entry: cle): void => {
+const pshl = (entry: cle): void => {
   caseLog.push(entry);
-  if (caseLog.length > ce2.maxLogEntries) caseLog = caseLog.slice(-ce2.maxLogEntries);
+  if (caseLog.length > CASE_ECONOMY.maxLogEntries) caseLog = caseLog.slice(-CASE_ECONOMY.maxLogEntries);
   dirty = true;
 };
 
-const bump = (tabl2: Record<string, number>, key: string): void => {
-  tabl2[key] = (tabl2[key] ?? 0) + 1;
+const bump = (tbl: Record<string, number>, key: string): void => {
+  tbl[key] = (tbl[key] ?? 0) + 1;
 };
 
 const pers = (force = false): void => {
   if (!dirty && !force) return;
-  swj(mk2.caseLog, caseLog);
-  swj(mk2.caseStats, stat3);
+  saveWorldJson(mtk.caseLog, caseLog);
+  saveWorldJson(mtk.caseStats, stats);
   dirty = false;
 };
 
-export const lc3 = (): void => {
-  const sl = lwj<cle[] | undefined>(mk2.caseLog, undefined);
+export const loadCases = (): void => {
+  const sl = lwj<cle[] | undefined>(mtk.caseLog, undefined);
   if (Array.isArray(sl)) {
     caseLog = sl.filter((row): row is cle => !!row && typeof row.item === "string" && typeof row.t === "number");
   }
-  const ss8 = lwj<cs10 | undefined>(mk2.caseStats, undefined);
-  if (ss8 && typeof ss8 === "object") {
-    stat3 = {
-      pulls: Number(ss8.pulls) || 0,
-      byCase: ss8.byCase ?? {},
-      byRarity: ss8.byRarity ?? {},
-      byItem: ss8.byItem ?? {},
+  const strd = lwj<csst | undefined>(mtk.caseStats, undefined);
+  if (strd && typeof strd === "object") {
+    stats = {
+      pulls: Number(strd.pulls) || 0,
+      byCase: strd.byCase ?? {},
+      byRarity: strd.byRarity ?? {},
+      byItem: strd.byItem ?? {},
     };
   }
 };
 
-export const co5 = (player: Player, caseId: ci7, count: number, uk: boolean): or4 => {
-  const pulls = clam2(Math.floor(count), 1, rl2);
-  if (!(caseId in case2)) return { ok: false, key: "case.unknown" };
-  const price = cp4(caseId);
+export const cano = (player: Player, caseId: ci2, count: number, uk: boolean): pnrs => {
+  const pulls = clmp(Math.floor(count), 1, rndm);
+  if (!(caseId in css)) return { ok: false, key: "case.unknown" };
+  const price = cspr(caseId);
   const meta = metaOf(player);
   if (uk) {
     const need = price.keys * pulls;
@@ -164,25 +164,25 @@ export const co5 = (player: Player, caseId: ci7, count: number, uk: boolean): or
     if (meta.caseKeys < need) return { ok: false, key: "case.keys.missing", params: { need, have: meta.caseKeys } };
     return { ok: true, key: "case.ready", params: { count: pulls, price: 0, keys: need } };
   }
-  const disc = pulls >= 5 ? (100 - ce2.fivePullDiscountPercent) / 100 : 1;
+  const disc = pulls >= 5 ? (100 - CASE_ECONOMY.fivePullDiscountPercent) / 100 : 1;
   const total = Math.round(price.coins * pulls * disc);
   if (total <= 0) return { ok: false, key: "case.free.only" };
   if (meta.coins < total) return { ok: false, key: "eco.balance.low", params: { need: total, have: meta.coins } };
   return { ok: true, key: "case.ready", params: { count: pulls, price: total, keys: 0 } };
 };
 
-export const oc6 = (player: Player, caseId: ci7, count: number, uk: boolean): or4 => {
-  const pulls = clam2(Math.floor(count), 1, rl2);
-  const chec = co5(player, caseId, pulls, uk);
-  if (!chec.ok) return chec;
+export const oc2 = (player: Player, caseId: ci2, count: number, uk: boolean): pnrs => {
+  const pulls = clmp(Math.floor(count), 1, rndm);
+  const check = cano(player, caseId, pulls, uk);
+  if (!check.ok) return check;
   const meta = metaOf(player);
-  const price = cp4(caseId);
+  const price = cspr(caseId);
   let paid = 0;
   if (uk) {
     const need = price.keys * pulls;
     if (need > 0 && !pk(player, need)) return { ok: false, key: "case.keys.missing", params: { need, have: meta.caseKeys } };
   } else {
-    const disc = pulls >= 5 ? (100 - ce2.fivePullDiscountPercent) / 100 : 1;
+    const disc = pulls >= 5 ? (100 - CASE_ECONOMY.fivePullDiscountPercent) / 100 : 1;
     paid = Math.round(price.coins * pulls * disc);
     if (paid > 0) {
       const burned = burn(player, paid, `case ${caseId} x${pulls}`);
@@ -191,23 +191,23 @@ export const oc6 = (player: Player, caseId: ci7, count: number, uk: boolean): or
   }
   const lines: string[] = [];
   for (let index = 0; index < pulls; index += 1) {
-    const pa = meta.pity + 1 >= ce2.pityPulls;
-    const pool = case2[caseId].pool;
+    const pa = meta.pity + 1 >= CASE_ECONOMY.pityPulls;
+    const pool = css[caseId].pool;
     const filt = pa ? pool.filter((entry) => entry.rarity === "legendary") : pool;
     const entry = roll(filt.length > 0 ? filt : pool);
     if (!entry) continue;
     meta.pity = entry.rarity === "legendary" ? 0 : meta.pity + 1;
-    const stack = bi4(entry);
+    const stack = buil(entry);
     if (!stack) continue;
-    for (let r2 = 0; r2 < Math.max(1, case2[caseId].rolls); r2 += 1) {
-      give(player, r2 === 0 ? stack : stack.clone());
+    for (let rll2 = 0; rll2 < Math.max(1, css[caseId].rolls); rll2 += 1) {
+      give(player, rll2 === 0 ? stack : stack.clone());
     }
     meta.casePulls += 1;
-    stat3.pulls += 1;
-    bump(stat3.byCase, caseId);
-    bump(stat3.byRarity, entry.rarity);
-    bump(stat3.byItem, entry.item);
-    pl4({
+    stats.pulls += 1;
+    bump(stats.byCase, caseId);
+    bump(stats.byRarity, entry.rarity);
+    bump(stats.byItem, entry.item);
+    pshl({
       t: Date.now(),
       player: player.name,
       caseId,
@@ -217,13 +217,13 @@ export const oc6 = (player: Player, caseId: ci7, count: number, uk: boolean): or
       paid: Math.round(paid / pulls),
       pity: pa,
     });
-    lines.push(`${pa ? "§6[гарант] " : ""}${rc4[entry.rarity]}${entry.item.replace("minecraft:", "")} x${stack.amount}`);
+    lines.push(`${pa ? "§6[гарант] " : ""}${rari[entry.rarity]}${entry.item.replace("minecraft:", "")} x${stack.amount}`);
     if (entry.rarity === "legendary") {
-      broa(t(player, "case.legendary", { player: player.name, item: entry.item.replace("minecraft:", ""), case: case2[caseId].label }));
+      broa(t(player, "case.legendary", { player: player.name, item: entry.item.replace("minecraft:", ""), case: css[caseId].label }));
     }
   }
   meta.updatedAt = Date.now();
-  md3(player.id);
+  markDirty(player.id);
   pers(true);
   audit("cases", "open", player.name, `${caseId} x${pulls} за ${uk ? `${price.keys * pulls} ключей` : `${paid} монет`}`);
   return { ok: true, key: "case.result", params: { count: pulls, paid: paid > 0 ? paid : price.keys * pulls }, lines };
@@ -234,7 +234,7 @@ export const clf = (playerName: string, count: number): string[] => {
   if (rows.length === 0) return ["выпадений нет"];
   return rows.map((row) => {
     const time = new Date(row.t).toISOString().slice(0, 16).replace("T", " ");
-    return `${time} ${row.caseId}: ${rc4[row.rarity]}${row.item.replace("minecraft:", "")} x${row.amount}${row.pity ? " [гарант]" : ""} — ${row.paid}`;
+    return `${time} ${row.caseId}: ${rari[row.rarity]}${row.item.replace("minecraft:", "")} x${row.amount}${row.pity ? " [гарант]" : ""} — ${row.paid}`;
   });
 };
 
@@ -248,14 +248,14 @@ export const rcl = (count: number): string[] => {
 };
 
 export const csl = (): string[] => {
-  const lines = [`всего вскрытий: ${stat3.pulls}`];
-  for (const [rarity, value] of Object.entries(stat3.byRarity)) {
-    const percent = stat3.pulls > 0 ? (value / stat3.pulls) * 100 : 0;
+  const lines = [`всего вскрытий: ${stats.pulls}`];
+  for (const [rarity, value] of Object.entries(stats.byRarity)) {
+    const percent = stats.pulls > 0 ? (value / stats.pulls) * 100 : 0;
     lines.push(`${rarity}: ${value} (${percent.toFixed(2)}%)`);
   }
-  const top = Object.entries(stat3.byItem)
+  const top = Object.entries(stats.byItem)
     .sort((left, righ) => righ[1] - left[1])
-    .slice(0, ce2.maxStatsEntries);
+    .slice(0, CASE_ECONOMY.maxStatsEntries);
   if (top.length > 0) {
     lines.push("топ предметов:");
     for (const [item, value] of top.slice(0, 10)) lines.push(`  ${item.replace("minecraft:", "")}: ${value}`);
@@ -264,16 +264,16 @@ export const csl = (): string[] => {
 };
 
 export const caseStats = (): { pulls: number; byRarity: Record<string, number> } => ({
-  pulls: stat3.pulls,
-  byRarity: { ...stat3.byRarity },
+  pulls: stats.pulls,
+  byRarity: { ...stats.byRarity },
 });
 
-export const po5 = (player: Player): { value: number; need: number } => ({
+export const ptf = (player: Player): { value: number; need: number } => ({
   value: metaOf(player).pity,
-  need: ce2.pityPulls,
+  need: CASE_ECONOMY.pityPulls,
 });
 
-export const fc5 = (): void => {
+export const fc3 = (): void => {
   pers();
 };
 

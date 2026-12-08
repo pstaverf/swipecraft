@@ -54,14 +54,14 @@ chmod 0755 "$ROOT/server/bedrock_server"
 
 log "запуск"
 systemctl start swipecraft.service
-read3=0
+rd=0
 for _ in $(seq 1 60); do
-  if tail -n 200 "$ROOT/logs/console.log" | grep -qE 'Server started\.'; then read3=1; break; fi
+  if tail -n 200 "$ROOT/logs/console.log" | grep -qE 'Server started\.'; then rd=1; break; fi
   systemctl is-active --quiet swipecraft.service || break
   sleep 2
 done
 
-if [[ $read3 -eq 1 ]]; then
+if [[ $rd -eq 1 ]]; then
   log "обновление до $BDS_VERSION завершено"
   log "проверь снаружи: $ROOT/deploy/check-ports.sh --remote <IP>"
 else

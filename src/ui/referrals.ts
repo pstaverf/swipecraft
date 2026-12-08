@@ -2,24 +2,24 @@ import { Player } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { cc3 } from "../meta/config";
+import { COSMETIC_CASE } from "../meta/config";
 import {
-  bc4,
+  buyc,
   cc,
-  co3,
-  cl6 as cosmeticsCatalogLines,
+  csmt,
+  cata as cosmeticsCatalogLines,
   equipCosmetic,
-  ph,
-  rc3,
+  purchaseHistory,
+  rollCosmetics,
 } from "../meta/cosmetics";
 import type { ck } from "../types/domain";
 import { metaOf } from "../meta/economy";
-import { bc6, co9, rs2 } from "../meta/referrals";
-import { bn, li, repo } from "./common";
-import { om4 } from "./menu";
+import { bndc, cdf, refe } from "../meta/referrals";
+import { busyNote, labelIndex, report } from "./common";
+import { openMenu } from "./menu";
 import "./messages";
 
-const kind3: ck[] = ["trail", "prefix", "suffix", "join"];
+const kin2: ck[] = ["trail", "prefix", "suffix", "join"];
 
 interface Row {
   label: string;
@@ -29,15 +29,15 @@ interface Row {
 
 export const oc = async (player: Player): Promise<void> => {
   await sra("ui:cosmetics", async () => {
-    const state = co3(player);
-    const cata = cc();
+    const state = csmt(player);
+    const ctlg = cc();
     const rows: Row[] = [];
     if (state.rolls > 0) rows.push({ label: t(player, "cos.roll.button", { rolls: state.rolls }), kind: "roll", id: "" });
-    rows.push({ label: `${t(player, "cos.case.button")} · ${cc3.priceCoins} ₡`, kind: "buycase", id: "" });
-    for (const row of cata.filter((item) => !state.owned.includes(item.id))) {
+    rows.push({ label: `${t(player, "cos.case.button")} · ${COSMETIC_CASE.priceCoins} ₡`, kind: "buycase", id: "" });
+    for (const row of ctlg.filter((item) => !state.owned.includes(item.id))) {
       rows.push({ label: `${row.label} · ${row.priceCoins} ₡`, kind: "buy", id: row.id });
     }
-    for (const row of cata.filter((item) => state.owned.includes(item.id))) {
+    for (const row of ctlg.filter((item) => state.owned.includes(item.id))) {
       const equipped = state.equipped[row.kind] === row.id;
       rows.push({ label: `${equipped ? "✓" : "·"} ${row.label}`, kind: equipped ? `clear:${row.kind}` : "equip", id: row.id });
     }
@@ -51,22 +51,22 @@ export const oc = async (player: Player): Promise<void> => {
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      bn(player, response);
+      busyNote(player, response);
       return;
     }
     const action = rows[response.selection];
     if (!action) return;
     if (action.kind === "menu") {
-      await om4(player);
+      await openMenu(player);
       return;
     }
     if (action.kind === "history") {
-      player.sendMessage(ph(player).join("\n").slice(0, 900));
+      player.sendMessage(purchaseHistory(player).join("\n").slice(0, 900));
       return;
     }
     if (action.kind === "roll") {
-      const result = rc3(player, state.rolls, true);
-      repo(player, result);
+      const result = rollCosmetics(player, state.rolls, true);
+      report(player, result);
       if (result.lines && result.lines.length > 0) player.sendMessage(result.lines.join("\n").slice(0, 900));
       return;
     }
@@ -75,58 +75,58 @@ export const oc = async (player: Player): Promise<void> => {
       return;
     }
     if (action.kind === "buy") {
-      repo(player, bc4(player, action.id));
+      report(player, buyc(player, action.id));
       return;
     }
     if (action.kind === "equip") {
-      const row = cc().find((cand3) => cand3.id === action.id);
-      if (row) repo(player, equipCosmetic(player, row.kind, row.id));
+      const row = cc().find((cndd) => cndd.id === action.id);
+      if (row) report(player, equipCosmetic(player, row.kind, row.id));
       return;
     }
     if (action.kind.startsWith("clear:")) {
-      repo(player, equipCosmetic(player, action.kind.slice(6) as (typeof kind3)[number], ""));
+      report(player, equipCosmetic(player, action.kind.slice(6) as (typeof kin2)[number], ""));
     }
   });
 };
 
 const orc = async (player: Player): Promise<void> => {
   await sra("ui:cosmetics:roll", async () => {
-    const coun2 = [1, 2, 3, 5];
-    const labe = coun2.map((count) => `${count} × ${cc3.priceCoins} ₡`);
+    const cnts = [1, 2, 3, 5];
+    const labe = cnts.map((count) => `${count} × ${COSMETIC_CASE.priceCoins} ₡`);
     const form = new ModalFormData()
       .title(t(player, "cos.case.title"))
       .dropdown(t(player, "cos.count"), labe, { defaultValueIndex: 0 })
       .submitButton(t(player, "ui.confirm"));
     const response = await form.show(player);
     if (response.canceled || !response.formValues) {
-      bn(player, response);
+      busyNote(player, response);
       return;
     }
-    const index = li(labe, response.formValues[0], 0);
-    const result = rc3(player, coun2[index] ?? 1, false);
-    repo(player, result);
+    const index = labelIndex(labe, response.formValues[0], 0);
+    const result = rollCosmetics(player, cnts[index] ?? 1, false);
+    report(player, result);
     if (result.lines && result.lines.length > 0) player.sendMessage(result.lines.join("\n").slice(0, 900));
   });
 };
 
-export const or2 = async (player: Player): Promise<void> => {
+export const pnrf = async (player: Player): Promise<void> => {
   await sra("ui:referral", async () => {
-    const code = co9(player);
-    const acti = ["copy", "enter", "menu"];
+    const code = cdf(player);
+    const actions = ["copy", "enter", "menu"];
     const form = new ActionFormData()
       .title(t(player, "ui.ref"))
-      .body(rs2(player).join("\n").slice(0, 1800))
+      .body(refe(player).join("\n").slice(0, 1800))
       .button(t(player, "ref.showCode"))
       .button(t(player, "ref.enter"))
       .button(t(player, "ui.menu"));
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      bn(player, response);
+      busyNote(player, response);
       return;
     }
-    const action = acti[response.selection];
+    const action = actions[response.selection];
     if (action === "menu") {
-      await om4(player);
+      await openMenu(player);
       return;
     }
     if (action === "copy") {
@@ -143,11 +143,11 @@ export const or2 = async (player: Player): Promise<void> => {
       .title(t(player, "ref.enter"))
       .textField(t(player, "ref.field"), "abcdef23", { defaultValue: "" })
       .submitButton(t(player, "ui.confirm"));
-    const fill2 = await moda.show(player);
-    if (fill2.canceled || !fill2.formValues) {
-      bn(player, fill2);
+    const filled = await moda.show(player);
+    if (filled.canceled || !filled.formValues) {
+      busyNote(player, filled);
       return;
     }
-    repo(player, bc6(player, String(fill2.formValues[0] ?? "")));
+    report(player, bndc(player, String(filled.formValues[0] ?? "")));
   });
 };

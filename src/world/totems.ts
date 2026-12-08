@@ -1,87 +1,87 @@
 import { ItemStack, Player } from "@minecraft/server";
-import { conf3, sk2 } from "../config";
+import { CONFIG, STORE_KEYS } from "../config";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { lwj, swj } from "../kernel/store";
-import { rt2 } from "../kernel/ticker";
-import { clam2, si6 } from "../kernel/util";
-import { audit, na } from "../security/audit";
-import { gg } from "../security/anticheat";
-import { burn, getTunables, metaOf, rb3, sp2 } from "../meta/economy";
-import { gs3 } from "./season";
+import { lwj, saveWorldJson } from "../kernel/store";
+import { regi } from "../kernel/ticker";
+import { clmp, shrt } from "../kernel/util";
+import { audit, notifyAdmins } from "../security/audit";
+import { grantGrace } from "../security/anticheat";
+import { burn, getTunables, metaOf, refundBurn, sellPrice } from "../meta/economy";
+import { gets } from "./season";
 import type { EntityHurtBeforeEvent, EntityHealthComponent } from "@minecraft/server";
-import type { tr, tr4, tr6, tti2, ttv } from "../types/domain";
+import type { tr, TotemResult, TotemRow, TotemTierId, ttv } from "../types/domain";
 import "./messages";
 
-const cfg = conf3.totems;
-const sr7 = /#([a-z0-9]{4,12})(?:\s|$)/;
+const cfg = CONFIG.totems;
+const srl = /#([a-z0-9]{4,12})(?:\s|$)/;
 const emer = "minecraft:emerald";
 
 const er = (season: number): tr => ({ season, rows: [], day: {}, lastSave: {} });
 
 let state: tr = er(0);
-let load = false;
+let ldd = false;
 
 const immunity = new Map<string, number>();
 
 const dk = (now = Date.now()): string => new Date(now).toISOString().slice(0, 10);
 
-const result = (ok: boolean, key: string, params?: Record<string, string | number>): tr4 => ({ ok, key, params });
+const result = (ok: boolean, key: string, params?: Record<string, string | number>): TotemResult => ({ ok, key, params });
 
 const save = (): void => {
   try {
-    swj(sk2.totems, state);
+    saveWorldJson(STORE_KEYS.totems, state);
   } catch (error) {
     log.error("totems", `не удалось сохранить реестр: ${String(error)}`);
   }
 };
 
-const gs2 = (salt: number): string =>
-  `${Date.now().toString(36).slice(-5)}${clam2(Math.floor(salt), 0, 4095).toString(36).padStart(3, "0")}`;
+const genSerial = (salt: number): string =>
+  `${Date.now().toString(36).slice(-5)}${clmp(Math.floor(salt), 0, 4095).toString(36).padStart(3, "0")}`;
 
-const ts3 = (tier: tti2) => cfg.tiers[tier];
+const trsp = (tier: TotemTierId) => cfg.tiers[tier];
 
-type ph2 = EntityHealthComponent;
+type PlayerHealth = EntityHealthComponent;
 
-export const tti: tti2[] = ["whisper", "oath", "ash"];
+export const tti: TotemTierId[] = ["whisper", "oath", "ash"];
 
 export const TOTEM_CARRIER = cfg.carrier;
 
 export const totemTiers = (): ttv[] =>
   tti.map((id) => {
-    const spec = ts3(id);
+    const spec = trsp(id);
     return { id, charges: spec.charges, coinCost: spec.coinCost, emeralds: spec.emeralds, effects: spec.effects.map((row) => ({ ...row })) };
   });
 
-export const totemTierCost = (tier: tti2): { coin: number; emeralds: number; emeraldValue: number; total: number } => {
-  const spec = ts3(tier);
-  const emeraldValue = sp2(emer);
+export const totemTierCost = (tier: TotemTierId): { coin: number; emeralds: number; emeraldValue: number; total: number } => {
+  const spec = trsp(tier);
+  const emeraldValue = sellPrice(emer);
   return { coin: spec.coinCost, emeralds: spec.emeralds, emeraldValue, total: spec.coinCost + spec.emeralds * emeraldValue };
 };
 
 export const loadTotems = (): number => {
-  const stor = lwj<Partial<tr>>(sk2.totems, {});
-  const rows = Array.isArray(stor.rows) ? stor.rows : [];
+  const sto2 = lwj<Partial<tr>>(STORE_KEYS.totems, {});
+  const rows = Array.isArray(sto2.rows) ? sto2.rows : [];
   state = {
-    season: typeof stor.season === "number" ? stor.season : 0,
-    rows: rows.filter((row): row is tr6 => !!row && typeof row.serial === "string" && typeof row.tier === "string"),
-    day: stor.day && typeof stor.day === "object" ? stor.day : {},
-    lastSave: stor.lastSave && typeof stor.lastSave === "object" ? stor.lastSave : {},
+    season: typeof sto2.season === "number" ? sto2.season : 0,
+    rows: rows.filter((row): row is TotemRow => !!row && typeof row.serial === "string" && typeof row.tier === "string"),
+    day: sto2.day && typeof sto2.day === "object" ? sto2.day : {},
+    lastSave: sto2.lastSave && typeof sto2.lastSave === "object" ? sto2.lastSave : {},
   };
-  load = true;
+  ldd = true;
   return state.rows.length;
 };
 
 export const ft = (): void => {
-  if (load) save();
+  if (ldd) save();
 };
 
-const fr4 = (serial: string): tr6 | undefined => state.rows.find((row) => row.serial === serial);
+const fndr = (serial: string): TotemRow | undefined => state.rows.find((row) => row.serial === serial);
 
-export const isRowLive = (row: tr6 | undefined): row is tr6 =>
-  !!row && row.charges > 0 && row.spentAt === 0 && row.season === gs3().index;
+export const isRowLive = (row: TotemRow | undefined): row is TotemRow =>
+  !!row && row.charges > 0 && row.spentAt === 0 && row.season === gets().index;
 
-const co2 = (player: Player) => {
+const cont = (player: Player) => {
   try {
     return player.getComponent("minecraft:inventory")?.container;
   } catch (error) {
@@ -90,10 +90,10 @@ const co2 = (player: Player) => {
   }
 };
 
-const ia4 = (container: { size: number; getItem: (index: number) => ItemStack | undefined } | undefined, slot: number) => {
+const ia2 = (container: { size: number; getItem: (index: number) => ItemStack | undefined } | undefined, slot: number) => {
   if (!container) return undefined;
   try {
-    return container.getItem(clam2(Math.floor(slot), 0, Math.max(0, container.size - 1)));
+    return container.getItem(clmp(Math.floor(slot), 0, Math.max(0, container.size - 1)));
   } catch {
     return undefined;
   }
@@ -108,7 +108,7 @@ export const readSerial = (stack: ItemStack | undefined): string | undefined => 
     return undefined;
   }
   for (const line of lore) {
-    const hit = sr7.exec(line);
+    const hit = srl.exec(line);
     if (hit?.[1]) return hit[1];
   }
   return undefined;
@@ -118,28 +118,28 @@ interface ht {
   slot: number;
   stack: ItemStack;
   serial: string;
-  row: tr6;
+  row: TotemRow;
 }
 
 export const findHeldTotem = (player: Player): ht | undefined => {
-  const container = co2(player);
+  const container = cont(player);
   if (!container) return undefined;
-  const size = clam2(Math.floor(container.size ?? 0), 0, 36);
+  const size = clmp(Math.floor(container.size ?? 0), 0, 36);
   if (size <= 0) return undefined;
-  const pref = clam2(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
+  const pref = clmp(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
   const order = [pref, ...Array.from({ length: size }, (unu, index) => index).filter((index) => index !== pref)];
   for (const slot of order) {
-    const stack = ia4(container, slot);
+    const stack = ia2(container, slot);
     const serial = readSerial(stack);
     if (!serial || !stack) continue;
-    const row = fr4(serial);
+    const row = fndr(serial);
     if (!isRowLive(row)) continue;
     return { slot, stack, serial, row };
   }
   return undefined;
 };
 
-const wc2 = (player: Player, stack: ItemStack, tier: tti2, serial: string, charges: number): boolean => {
+const writ = (player: Player, stack: ItemStack, tier: TotemTierId, serial: string, charges: number): boolean => {
   let ok = true;
   try {
     stack.nameTag = t(player, `totem.name.${tier}`);
@@ -150,7 +150,7 @@ const wc2 = (player: Player, stack: ItemStack, tier: tti2, serial: string, charg
   try {
     stack.setLore([
       `#${serial} · ${tier}`,
-      t(player, "totem.lore.charges", { charges, max: ts3(tier).charges }),
+      t(player, "totem.lore.charges", { charges, max: trsp(tier).charges }),
       t(player, "totem.lore.note"),
     ]);
   } catch (error) {
@@ -160,29 +160,29 @@ const wc2 = (player: Player, stack: ItemStack, tier: tti2, serial: string, charg
   return ok;
 };
 
-const ci5 = (player: Player, typeId: string, es7: number): number => {
-  const container = co2(player);
+const cntt = (player: Player, typeId: string, exce: number): number => {
+  const container = cont(player);
   if (!container) return 0;
-  const size = clam2(Math.floor(container.size ?? 0), 0, 36);
+  const size = clmp(Math.floor(container.size ?? 0), 0, 36);
   let total = 0;
   for (let index = 0; index < size; index += 1) {
-    if (index === es7) continue;
-    const stack = ia4(container, index);
+    if (index === exce) continue;
+    const stack = ia2(container, index);
     if (stack && stack.typeId === typeId) total += stack.amount;
   }
   return total;
 };
 
-export const ft2 = (player: Player, tier: tti2): tr4 => {
+export const forgeTotem = (player: Player, tier: TotemTierId): TotemResult => {
   if (!getTunables().totemsEnabled) return result(false, "totem.err.off");
   if (!tti.includes(tier)) return result(false, "totem.err.tier");
-  const spec = ts3(tier);
-  const container = co2(player);
+  const spec = trsp(tier);
+  const container = cont(player);
   if (!container) return result(false, "totem.err.inventory");
-  const size = clam2(Math.floor(container.size ?? 0), 0, 36);
+  const size = clmp(Math.floor(container.size ?? 0), 0, 36);
   if (size <= 0) return result(false, "totem.err.inventory");
-  const slot = clam2(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
-  const held = ia4(container, slot);
+  const slot = clmp(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
+  const held = ia2(container, slot);
   if (!held || held.typeId !== cfg.carrier) return result(false, "totem.err.item");
   if (readSerial(held)) return result(false, "totem.err.charmed");
   const counter = state.day[player.id];
@@ -191,26 +191,26 @@ export const ft2 = (player: Player, tier: tti2): tr4 => {
   if (metaOf(player).coins < spec.coinCost) {
     return result(false, "totem.err.money", { cost: spec.coinCost, have: metaOf(player).coins, symbol: "₡" });
   }
-  const have = ci5(player, emer, slot);
+  const have = cntt(player, emer, slot);
   if (have < spec.emeralds) {
-    return result(false, "totem.err.emeralds", { need: spec.emeralds, have, price: sp2(emer), symbol: "₡" });
+    return result(false, "totem.err.emeralds", { need: spec.emeralds, have, price: sellPrice(emer), symbol: "₡" });
   }
 
-  let serial = gs2(state.rows.length + 1);
-  for (let atte = 1; fr4(serial) && atte < 8; atte += 1) {
-    serial = gs2(state.rows.length + 1 + atte);
+  let serial = genSerial(state.rows.length + 1);
+  for (let atte = 1; fndr(serial) && atte < 8; atte += 1) {
+    serial = genSerial(state.rows.length + 1 + atte);
   }
-  if (fr4(serial)) return result(false, "totem.err.busy");
+  if (fndr(serial)) return result(false, "totem.err.busy");
   const paid = burn(player, spec.coinCost, `тотем ${tier} #${serial}`);
   if (!paid.ok) return result(false, "totem.err.money", { cost: spec.coinCost, have: metaOf(player).coins, symbol: "₡" });
 
-  let remo = 0;
-  for (let index = 0; index < size && remo < spec.emeralds; index += 1) {
+  let rmvd = 0;
+  for (let index = 0; index < size && rmvd < spec.emeralds; index += 1) {
     if (index === slot) continue;
-    const stack = ia4(container, index);
+    const stack = ia2(container, index);
     if (!stack || stack.typeId !== emer) continue;
-    const take = Math.min(stack.amount, spec.emeralds - remo);
-    remo += take;
+    const take = Math.min(stack.amount, spec.emeralds - rmvd);
+    rmvd += take;
     try {
       if (stack.amount > take) {
         const rest = stack.clone();
@@ -224,22 +224,22 @@ export const ft2 = (player: Player, tier: tti2): tr4 => {
       break;
     }
   }
-  if (remo < spec.emeralds) {
-        rb3(player, spec.coinCost, `тотем ${tier} #${serial}: изумруды не списались`);
-    return result(false, "totem.err.emeralds", { need: spec.emeralds, have: remo, price: sp2(emer), symbol: "₡" });
+  if (rmvd < spec.emeralds) {
+        refundBurn(player, spec.coinCost, `тотем ${tier} #${serial}: изумруды не списались`);
+    return result(false, "totem.err.emeralds", { need: spec.emeralds, have: rmvd, price: sellPrice(emer), symbol: "₡" });
   }
 
-  const row: tr6 = {
+  const row: TotemRow = {
     serial,
     tier,
     charges: spec.charges,
     forgedAt: Date.now(),
     forgedBy: player.name,
-    season: gs3().index,
+    season: gets().index,
     spentAt: 0,
   };
   state.rows.unshift(row);
-  const bare = !wc2(player, held, tier, serial, spec.charges);
+  const bare = !writ(player, held, tier, serial, spec.charges);
   try {
     container.setItem(slot, held);
   } catch (error) {
@@ -248,7 +248,7 @@ export const ft2 = (player: Player, tier: tti2): tr4 => {
   state.day[player.id] = { ...day, forges: day.forges + 1 };
   save();
   audit(player.name, "totems", "forge", `#${serial} ${tier}, −${spec.coinCost} ₡, −${spec.emeralds} изумрудов`);
-  na(`[totems] #${si6(serial)} (${tier}) выдан ${player.name}: зарядов ${spec.charges}${bare ? ", лор не записался" : ""}`);
+  notifyAdmins(`[totems] #${shrt(serial)} (${tier}) выдан ${player.name}: зарядов ${spec.charges}${bare ? ", лор не записался" : ""}`);
   return result(
     true,
     bare ? "totem.forged.bare" : "totem.forged",
@@ -256,7 +256,7 @@ export const ft2 = (player: Player, tier: tti2): tr4 => {
   );
 };
 
-const down = (player: Player, slot: number, stack: ItemStack): void => {
+const downgrade = (player: Player, slot: number, stack: ItemStack): void => {
   try {
     stack.nameTag = "";
   } catch {
@@ -268,7 +268,7 @@ const down = (player: Player, slot: number, stack: ItemStack): void => {
     void 0;
   }
   try {
-    co2(player)?.setItem(slot, stack);
+    cont(player)?.setItem(slot, stack);
   } catch (error) {
     log.debug("totems", `возврат ванического тотема ${player.name}: ${String(error)}`);
   }
@@ -281,17 +281,17 @@ export const savePlayer = (player: Player, event: EntityHurtBeforeEvent): boolea
         event.cancel = true;
     return true;
   }
-  let heal2: ph2 | undefined;
+  let health: PlayerHealth | undefined;
   try {
-    heal2 = player.getComponent("minecraft:health");
+    health = player.getComponent("minecraft:health");
   } catch {
-    heal2 = undefined;
+    health = undefined;
   }
-    const curr2 = typeof heal2?.currentValue === "number" ? heal2.currentValue : 20;
-  if (curr2 <= 0 || event.damage < curr2) return false;
+    const current = typeof health?.currentValue === "number" ? health.currentValue : 20;
+  if (current <= 0 || event.damage < current) return false;
 
-  const foun2 = findHeldTotem(player);
-  if (!foun2) return false;
+  const foun = findHeldTotem(player);
+  if (!foun) return false;
   if ((state.lastSave[player.id] ?? 0) + cfg.saveCooldownMs > now) return false;
   const counter = state.day[player.id];
   const day = counter && counter.day === dk() ? counter : { day: dk(), saves: 0, forges: 0 };
@@ -301,16 +301,16 @@ export const savePlayer = (player: Player, event: EntityHurtBeforeEvent): boolea
   }
 
   event.cancel = true;
-  const { row, stack, slot, serial } = foun2;
+  const { row, stack, slot, serial } = foun;
   row.charges = Math.max(0, row.charges - 1);
-  const empt = row.charges === 0;
-  if (empt) {
+  const empty = row.charges === 0;
+  if (empty) {
     row.spentAt = now;
-    down(player, slot, stack);
+    downgrade(player, slot, stack);
   } else {
-    wc2(player, stack, row.tier, row.serial, row.charges);
+    writ(player, stack, row.tier, row.serial, row.charges);
     try {
-      co2(player)?.setItem(slot, stack);
+      cont(player)?.setItem(slot, stack);
     } catch {
       void 0;
     }
@@ -321,51 +321,51 @@ export const savePlayer = (player: Player, event: EntityHurtBeforeEvent): boolea
   save();
 
   try {
-    heal2?.setCurrentValue(heal2.effectiveMax);
+    health?.setCurrentValue(health.effectiveMax);
   } catch (error) {
     log.debug("totems", `лечение ${player.name}: ${String(error)}`);
   }
-  for (const effe of ts3(row.tier).effects) {
+  for (const effe of trsp(row.tier).effects) {
     try {
       player.addEffect(effe.id, effe.seconds, { amplifier: effe.amplifier, showParticles: false });
     } catch (error) {
       log.debug("totems", `эффект ${effe.id} ${player.name}: ${String(error)}`);
     }
   }
-    gg(player.id, cfg.immunityMs);
+    grantGrace(player.id, cfg.immunityMs);
   try {
     player.playSound("totem.use", { volume: 1 });
   } catch {
     void 0;
   }
   player.sendMessage(
-    t(player, empt ? "totem.spent" : "totem.saved", {
+    t(player, empty ? "totem.spent" : "totem.saved", {
       tier: t(player, `totem.tier.${row.tier}`),
       serial,
       charges: row.charges,
-      price: sp2(cfg.carrier),
+      price: sellPrice(cfg.carrier),
       symbol: "₡",
     }),
   );
   audit(player.name, "totems", "save", `#${serial} ${row.tier}, зарядов осталось ${row.charges}`);
-  na(`[totems] ${player.name} спасён тотемом #${si6(serial)} (зарядов осталось ${row.charges})`);
+  notifyAdmins(`[totems] ${player.name} спасён тотемом #${shrt(serial)} (зарядов осталось ${row.charges})`);
   return true;
 };
 
 export const tl = (player: Player): string[] => {
   const lines: string[] = [t(player, "totem.status.head", { state: getTunables().totemsEnabled ? t(player, "totem.state.on") : t(player, "totem.state.off") })];
-  const foun2 = findHeldTotem(player);
-  if (!foun2) {
+  const foun = findHeldTotem(player);
+  if (!foun) {
     lines.push(t(player, "totem.status.none"));
   } else {
-    const spec = ts3(foun2.row.tier);
+    const spec = trsp(foun.row.tier);
     lines.push(
       t(player, "totem.status.active", {
-        tier: t(player, `totem.tier.${foun2.row.tier}`),
-        serial: foun2.serial,
-        charges: foun2.row.charges,
+        tier: t(player, `totem.tier.${foun.row.tier}`),
+        serial: foun.serial,
+        charges: foun.row.charges,
         max: spec.charges,
-        slot: foun2.slot + 1,
+        slot: foun.slot + 1,
         effects: spec.effects.map((row) => t(player, `totem.effect.${row.id}`, { level: row.amplifier + 1, seconds: row.seconds })).join(", "),
       }),
     );
@@ -390,7 +390,7 @@ export const tl = (player: Player): string[] => {
 export const ttal = (player: Player): string[] =>
   tti.map((id) => {
     const price = totemTierCost(id);
-    const spec = ts3(id);
+    const spec = trsp(id);
     return t(player, "totem.tier.line", {
       name: t(player, `totem.tier.${id}`),
       charges: spec.charges,
@@ -410,26 +410,26 @@ export const thl = (player: Player): string[] => [
     forges: cfg.forgesPerDay,
     cooldown: Math.round(cfg.saveCooldownMs / 1000),
     immunity: Math.round(cfg.immunityMs / 1000),
-    price: sp2(cfg.carrier),
+    price: sellPrice(cfg.carrier),
     symbol: "₡",
   }),
 ];
 
-export const cft = (player: Player, tier: tti2): tr4 => {
+export const canForgeTotem = (player: Player, tier: TotemTierId): TotemResult => {
   if (!getTunables().totemsEnabled) return result(false, "totem.err.off");
-  const container = co2(player);
-  const size = clam2(Math.floor(container?.size ?? 0), 0, 36);
+  const container = cont(player);
+  const size = clmp(Math.floor(container?.size ?? 0), 0, 36);
   if (!container || size <= 0) return result(false, "totem.err.inventory");
-  const slot = clam2(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
-  const held = ia4(container, slot);
+  const slot = clmp(Math.floor(player.selectedSlotIndex ?? 0), 0, size - 1);
+  const held = ia2(container, slot);
   if (!held || held.typeId !== cfg.carrier) return result(false, "totem.err.item");
   if (readSerial(held)) return result(false, "totem.err.charmed");
-  const spec = ts3(tier);
+  const spec = trsp(tier);
   if (metaOf(player).coins < spec.coinCost) {
     return result(false, "totem.err.money", { cost: spec.coinCost, have: metaOf(player).coins, symbol: "₡" });
   }
-  if (ci5(player, emer, slot) < spec.emeralds) {
-    return result(false, "totem.err.emeralds", { need: spec.emeralds, have: ci5(player, emer, slot), price: sp2(emer), symbol: "₡" });
+  if (cntt(player, emer, slot) < spec.emeralds) {
+    return result(false, "totem.err.emeralds", { need: spec.emeralds, have: cntt(player, emer, slot), price: sellPrice(emer), symbol: "₡" });
   }
   return result(true, "totem.confirm.body", {
     tier: t(player, `totem.tier.${tier}`),
@@ -450,20 +450,20 @@ export const tal = (player: Player): string[] => {
         tier: t(player, `totem.tier.${row.tier}`),
         owner: row.forgedBy,
         charges: row.charges,
-        max: ts3(row.tier).charges,
+        max: trsp(row.tier).charges,
         state: isRowLive(row) ? t(player, "totem.state.live") : t(player, "totem.state.spent"),
       }),
   );
 };
 
-export const revokeTotem = (actor: string, serial: string): tr4 => {
-  const row = fr4(serial.trim().toLowerCase());
+export const revokeTotem = (actor: string, serial: string): TotemResult => {
+  const row = fndr(serial.trim().toLowerCase());
   if (!isRowLive(row)) return result(false, "totem.err.serial", { serial });
   row.charges = 0;
   row.spentAt = Date.now();
   save();
   audit(actor, "totems", "revoke", `#${row.serial}`);
-  na(`[totems] ${actor} отозвал #${si6(row.serial)}`);
+  notifyAdmins(`[totems] ${actor} отозвал #${shrt(row.serial)}`);
   return result(true, "totem.revoked", { serial: row.serial });
 };
 
@@ -486,32 +486,32 @@ export const totemSummary = (): { rows: number; live: number; savesToday: number
 };
 
 export const pruneTotems = (now = Date.now()): number => {
-  const befo = state.rows.length;
+  const before = state.rows.length;
   const ttl = cfg.spentTtlDays * 24 * 60 * 60 * 1000;
   const keep = state.rows.filter((row) => row.charges > 0 || now - row.spentAt < ttl);
   if (keep.length > cfg.maxActive) {
             log.warn("totems", `реестр переполнен: ${keep.length} записей при лимите ${cfg.maxActive}, ${keep.length - cfg.maxActive} устаревших выкинуто`);
   }
   state.rows = keep.slice(0, cfg.maxActive);
-  const drop2 = befo - state.rows.length;
-  if (drop2 > 0) save();
-  return drop2;
+  const dropped = before - state.rows.length;
+  if (dropped > 0) save();
+  return dropped;
 };
 
-export const it2 = (si3: number): void => {
+export const nttt = (ssnn: number): void => {
   const rows = loadTotems();
-  if (state.season !== si3) {
-        state = er(si3);
+  if (state.season !== ssnn) {
+        state = er(ssnn);
     save();
-    log.info("totems", `реестр обнулён под сезон ${si3} (было ${rows} записей)`);
+    log.info("totems", `реестр обнулён под сезон ${ssnn} (было ${rows} записей)`);
   }
   pruneTotems();
-  rt2("totem-prune", cfg.pruneEveryTicks, 2, () => {
+  regi("totem-prune", cfg.pruneEveryTicks, 2, () => {
     pruneTotems();
   });
 };
 
-export const totemRows = (): tr6[] => state.rows.slice();
+export const totemRows = (): TotemRow[] => state.rows.slice();
 
 export const immunityLeft = (playerId: string, now = Date.now()): number => Math.max(0, (immunity.get(playerId) ?? 0) - now);
 

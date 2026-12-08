@@ -5,11 +5,11 @@ export const ui = {
     thrown: 0,
 };
 
-export const answ = (value) => {
+export const answer = (value) => {
   ui.answers.push(value);
 };
 
-export const rese = () => {
+export const reset = () => {
   ui.shown.length = 0;
   ui.answers.length = 0;
 };
@@ -19,14 +19,14 @@ export const frm = { Modal: "modal", Action: "buttons", Message: "message" };
 
 const fill = (record, values) =>
   values.map((value, index) => {
-    const cont = record.controls[index];
-    if (!cont) return value;
-    if (cont.type === "dropdown" && typeof value === "number") return (cont.options ?? [])[value] ?? String(value);
-    if (cont.type === "slider" && typeof value === "string" && value.length > 0) return Number(value);
+    const con4 = record.controls[index];
+    if (!con4) return value;
+    if (con4.type === "dropdown" && typeof value === "number") return (con4.options ?? [])[value] ?? String(value);
+    if (con4.type === "slider" && typeof value === "string" && value.length > 0) return Number(value);
     return value;
   });
 
-const shap2 = (value) => {
+const shp = (value) => {
   if (typeof value === "function") return value;
   return value;
 };
@@ -50,7 +50,7 @@ const next = (record) => {
       record.policyError = String(error?.message ?? error);
       value = "cancel";
     }
-    return resp(record, value === undefined ? "cancel" : shap2(value));
+    return resp(record, value === undefined ? "cancel" : shp(value));
   }
   let value = ui.answers.shift();
   if (typeof value === "function") value = value(record);
@@ -146,5 +146,5 @@ export class mfd extends bf {
   }
 }
 
-export const ls = () => ui.shown[ui.shown.length - 1];
-export const st4 = () => ui.shown.map((row) => `${row.kind}:${row.title}`);
+export const lsts = () => ui.shown[ui.shown.length - 1];
+export const shwn = () => ui.shown.map((row) => `${row.kind}:${row.title}`);

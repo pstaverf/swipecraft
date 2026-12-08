@@ -1,24 +1,24 @@
 import { Player } from "@minecraft/server";
 import { audit } from "../security/audit";
-import { at2, efr } from "./api";
-import { even } from "./config";
-import { gs, rt5 } from "./loot";
-import type { ei5, lt2, pr3 } from "./types";
+import { nnnc, efr } from "./api";
+import { EVENTS } from "./config";
+import { gs, rllt } from "./loot";
+import type { vntd, lttb, pend } from "./types";
 
-export type { pr3 };
+export type { pend };
 
 const mam = 7 * 24 * 60 * 60_000;
-const queue: pr3[] = [];
+const queue: pend[] = [];
 
-const tabl: Partial<Record<ei5, lt2>> = {
-  koth: even.koth.loot,
-  bossraid: even.bossraid.loot,
-  bountyhunt: even.bountyhunt.loot,
+const tabl: Partial<Record<vntd, lttb>> = {
+  koth: EVENTS.koth.loot,
+  bossraid: EVENTS.bossraid.loot,
+  bountyhunt: EVENTS.bountyhunt.loot,
 };
 
-export const pq = (): pr3[] => queue;
+export const pq = (): pend[] => queue;
 
-export const lp2 = (items: pr3[]): void => {
+export const lp = (items: pend[]): void => {
   queue.length = 0;
   const cuto = Date.now() - mam;
   for (const item of items) {
@@ -29,14 +29,14 @@ export const lp2 = (items: pr3[]): void => {
   }
 };
 
-export const qp = (player: Player, event: ei5, reason: string): void => {
+export const qp = (player: Player, event: vntd, reason: string): void => {
   if (!tabl[event]) return;
   if (queue.some((item) => item.playerId === player.id && item.event === event)) return;
   queue.push({ playerId: player.id, playerName: player.name, event, reason, at: Date.now() });
   audit("events", "reward-pending", player.name, `${event}: ${reason}`);
 };
 
-export const qpbi = (playerId: string, playerName: string, event: ei5, reason: string): void => {
+export const qpbi = (playerId: string, playerName: string, event: vntd, reason: string): void => {
   if (!tabl[event]) return;
   if (queue.some((item) => item.playerId === playerId && item.event === event)) return;
   queue.push({ playerId, playerName, event, reason, at: Date.now() });
@@ -49,14 +49,14 @@ export const fpf = (player: Player): number => {
   if (!efr(player)) return -due.length;
   let granted = 0;
   for (const item of due) {
-    const tabl2 = tabl[item.event];
-    if (!tabl2) continue;
-    const stacks = rt5(tabl2);
+    const tbl = tabl[item.event];
+    if (!tbl) continue;
+    const stacks = rllt(tbl);
     gs(player, stacks);
     const index = queue.indexOf(item);
     if (index >= 0) queue.splice(index, 1);
     granted += 1;
-    at2(player, "ev.pending", { count: stacks.length });
+    nnnc(player, "ev.pending", { count: stacks.length });
     audit("events", "reward-pending-paid", player.name, `${item.event}: ${item.reason}`);
   }
   return granted;

@@ -1,4 +1,4 @@
-import { ad } from "../kernel/i18n";
+import { addDict } from "../kernel/i18n";
 
 const ru: Record<string, string> = {
   "ui.quarry": "§6Авто-шахта",
@@ -277,5 +277,5 @@ const en: Record<string, string> = {
   "totem.forge.pick": "Ritual: which totem?",
 };
 
-ad("ru", ru);
-ad("en", en);
+addDict("ru", ru);
+addDict("en", en);

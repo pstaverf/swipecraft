@@ -1,28 +1,28 @@
 import { Container, ItemStack, Player } from "@minecraft/server";
 import { log } from "../kernel/logger";
-import type { le2, lt2 } from "./types";
+import type { ltnt, lttb } from "./types";
 
 const ri = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 
-export const tw = (pool: le2[]): number =>
+export const tw = (pool: ltnt[]): number =>
   pool.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
 
-export const rt5 = (tabl2: lt2): ItemStack[] => {
+export const rllt = (tbl: lttb): ItemStack[] => {
   const stacks: ItemStack[] = [];
-  for (const entry of tabl2.guaranteed) {
+  for (const entry of tbl.guaranteed) {
     try {
       stacks.push(new ItemStack(entry.item, entry.amount));
     } catch (error) {
       log.error("loot", `${entry.item}: ${String(error)}`);
     }
   }
-  const total = tw(tabl2.pool);
-  if (total <= 0 || tabl2.rolls <= 0) return stacks;
-  for (let roll = 0; roll < tabl2.rolls; roll += 1) {
-    let tick2 = Math.random() * total;
-    for (const entry of tabl2.pool) {
-      tick2 -= Math.max(0, entry.weight);
-      if (tick2 > 0) continue;
+  const total = tw(tbl.pool);
+  if (total <= 0 || tbl.rolls <= 0) return stacks;
+  for (let roll = 0; roll < tbl.rolls; roll += 1) {
+    let tckt = Math.random() * total;
+    for (const entry of tbl.pool) {
+      tckt -= Math.max(0, entry.weight);
+      if (tckt > 0) continue;
       try {
         stacks.push(new ItemStack(entry.item, ri(entry.min, entry.max)));
       } catch (error) {
@@ -54,8 +54,8 @@ export const gs = (player: Player, stacks: ItemStack[]): void => {
   }
 };
 
-export const fc2 = (container: Container, tabl2: lt2): number => {
-  const stacks = rt5(tabl2);
+export const fllc = (container: Container, tbl: lttb): number => {
+  const stacks = rllt(tbl);
   let slot = 0;
   for (const stack of stacks) {
     if (slot >= container.size) break;
@@ -69,7 +69,7 @@ export const fc2 = (container: Container, tabl2: lt2): number => {
   return slot;
 };
 
-export const al4 = (player: Player, stacks: ItemStack[]): void => {
+export const anno = (player: Player, stacks: ItemStack[]): void => {
   const names = stacks.map((stack) => `${stack.typeId.replace("minecraft:", "")} x${stack.amount}`).join(", ");
   try {
     player.sendMessage(`+ ${names}`);

@@ -1,6 +1,6 @@
-import type { cd6, ci7, cr5, cd4, dt4, et, rari, rd5 } from "../types/domain";
+import type { csdf, ci2, cr2, cosm, dt2, EcoTunables, rar2, RankDef } from "../types/domain";
 
-export const mk2 = {
+export const mtk = {
   tunables: "sw:eco:cfg",
   balances: "sw:eco:meta",
   ledger: "sw:eco:ledger",
@@ -24,7 +24,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 const minu = 60 * 1000;
 
-export const curr = {
+export const CURRENCY = {
   symbol: "₡",
   name: { ru: "монеты", en: "coins" },
   maxBalance: 20_000_000,
@@ -70,13 +70,13 @@ export const curr = {
   multiplierCap: 1.25,
 } as const;
 
-export const tran = {
+export const TRANSFERS = {
   minAmount: 50,
   cooldownMs: 90 * 1000,
   holdHours: 12,
 } as const;
 
-export const mark2 = {
+export const MARKET = {
   minPrice: 10,
   maxPrice: 5_000_000,
   maxListings: 200,
@@ -97,7 +97,7 @@ export const fl = [
   "minecraft:bedrock",
 ] as const;
 
-export const clan2 = {
+export const CLANS = {
   tag: { min: 3, max: 6 },
   name: { min: 3, max: 20 },
   createCost: 8000,
@@ -115,7 +115,7 @@ export const clan2 = {
     leader: ["board", "kick", "invite", "promote", "demote", "bank", "war", "home", "disband", "rename"],
     officer: ["board", "kick", "invite", "bank", "home"],
     member: [],
-  } as Record<cr5, string[]>,
+  } as Record<cr2, string[]>,
   war: {
     stakeMin: 5000,
     stakeMax: 200_000,
@@ -136,7 +136,7 @@ export const clan2 = {
   },
 } as const;
 
-export const case2: Record<ci7, cd6> = {
+export const css: Record<ci2, csdf> = {
   basic: {
     label: "Базовый",
     priceCoins: 5000,
@@ -182,7 +182,7 @@ export const case2: Record<ci7, cd6> = {
 
 };
 
-export const ce2 = {
+export const CASE_ECONOMY = {
   pityPulls: 24,
   keyPriceCoins: 5000,
   maxLogEntries: 400,
@@ -191,21 +191,21 @@ export const ce2 = {
   fivePullDiscountPercent: 5,
 } as const;
 
-export const rl3: Record<rari, string> = {
+export const rrt: Record<rar2, string> = {
   common: "Обычный",
   rare: "Редкий",
   epic: "Эпический",
   legendary: "Легендарный",
 };
 
-export const rc4: Record<rari, string> = {
+export const rari: Record<rar2, string> = {
   common: "§7",
   rare: "§b",
   epic: "§5",
   legendary: "§6",
 };
 
-export const dona = {
+export const DONATIONS = {
   currency: "₽",
   tiers: {
     none: { price: 0, days: 0, queuePriority: false, prefix: "", particles: false, giftRolls: 0 },
@@ -233,7 +233,7 @@ export const dona = {
       particles: true,
       giftRolls: 3,
     },
-  } as Record<dt4, { price: number; days: number; queuePriority: boolean; prefix: string; particles: boolean; giftRolls: number }>,
+  } as Record<dt2, { price: number; days: number; queuePriority: boolean; prefix: string; particles: boolean; giftRolls: number }>,
   trailParticle: "swipecraft:donor_trail",
   trailFallbackParticle: "minecraft:basic_smoke_particle",
   trailEveryTicks: 10,
@@ -253,7 +253,7 @@ export const dona = {
   priceMultiplierRub: 1,
 } as const;
 
-export const cosm: cd4[] = [
+export const COSMETICS: cosm[] = [
   { id: "trail_smoke", kind: "trail", label: "Дым", priceCoins: 1200, weight: 300, rarity: "common", value: "minecraft:basic_smoke_particle" },
   { id: "trail_ember", kind: "trail", label: "Тлеющие угли", priceCoins: 4000, weight: 160, rarity: "rare", value: "swipecraft:trail_ember" },
   { id: "trail_frost", kind: "trail", label: "Иней", priceCoins: 4500, weight: 150, rarity: "rare", value: "swipecraft:trail_frost" },
@@ -268,7 +268,7 @@ export const cosm: cd4[] = [
   { id: "join_queue", kind: "join", label: "Заход: «сервер выдохнул»", priceCoins: 16000, weight: 30, rarity: "legendary", value: "§d» {name} §f— сервер выдохнул" },
 ];
 
-export const cc3 = {
+export const COSMETIC_CASE = {
   id: "cosmetic",
   label: "Косметический кейс",
   priceCoins: 3500,
@@ -276,7 +276,7 @@ export const cc3 = {
   maxRollsPerCall: 5,
 } as const;
 
-export const RANKS: rd5[] = [
+export const RANKS: RankDef[] = [
   { id: "novice", order: 10, label: "Новичок", tag: "§8[новичок]§r ", rarity: "common", weight: 0 },
   { id: "bronze", order: 20, label: "Бронзовый", tag: "§7[бронза]§r ", rarity: "common", weight: 300 },
   { id: "steel", order: 30, label: "Стальной", tag: "§f[сталь]§r ", rarity: "common", weight: 210 },
@@ -286,7 +286,7 @@ export const RANKS: rd5[] = [
   { id: "myth", order: 70, label: "Мифический", tag: "§d§l[МИФ]§r ", rarity: "legendary", weight: 4 },
 ];
 
-export const rc7 = {
+export const RANK_CASE = {
   id: "rank",
   label: "Кейс рангов",
   priceCoins: 2400,
@@ -294,7 +294,7 @@ export const rc7 = {
   maxRollsPerCall: 5,
 } as const;
 
-export const refe = {
+export const REFERRALS = {
   codeLength: 6,
   bindWindowHours: 72,
   rewardAfterSeconds: 7200,
@@ -308,13 +308,13 @@ export const refe = {
   codesMax: 5000,
 } as const;
 
-export const queu = {
+export const QUEUE = {
   waitSpot: { x: 6, y: 81, z: 6 },
   dimensionId: "overworld",
   noticeEveryTicks: 40,
 } as const;
 
-export const dail = {
+export const dai2 = {
   streakBonus: 250,
   streakMax: 7,
   rewards: [
@@ -330,7 +330,7 @@ export const dail = {
 
 export type qk = "mine" | "mob" | "pvp" | "trade" | "event";
 
-export const ques: { id: string; label: string; kind: qk; target: number; coins: number; keys: number }[] = [
+export const qsts: { id: string; label: string; kind: qk; target: number; coins: number; keys: number }[] = [
   { id: "miner", label: "Добудь 200 руды", kind: "mine", target: 200, coins: 2500, keys: 0 },
   { id: "hunter", label: "Убей 120 мобов", kind: "mob", target: 120, coins: 2000, keys: 0 },
   { id: "warrior", label: "Убей 10 игроков", kind: "pvp", target: 10, coins: 3500, keys: 1 },
@@ -338,7 +338,7 @@ export const ques: { id: string; label: string; kind: qk; target: number; coins:
   { id: "raider", label: "Участвуй в 2 ивентах", kind: "event", target: 2, coins: 2200, keys: 1 },
 ];
 
-export const ob3 = [
+export const ore = [
   "minecraft:diamond_ore",
   "minecraft:deepslate_diamond_ore",
   "minecraft:emerald_ore",
@@ -372,7 +372,7 @@ export const lead = {
   keepRows: 60,
 } as const;
 
-export const mt3 = {
+export const META_TASKS = {
   economyFlushTicks: 600,
   warSettleTicks: 1200,
   queueTicks: 20,
@@ -381,7 +381,7 @@ export const mt3 = {
   balancesPruneInactiveDays: 60,
 } as const;
 
-export const det: et = {
+export const det: EcoTunables = {
   transferFeePercent: 4,
   marketCommissionPercent: 7,
   mintCapPerDay: 9000,
@@ -405,4 +405,4 @@ export const det: et = {
   hudSidebarEnabled: true,
 };
 
-export const ci6: ci7[] = ["basic", "elite"];
+export const csd: ci2[] = ["basic", "elite"];

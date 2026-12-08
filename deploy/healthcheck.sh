@@ -42,10 +42,10 @@ if systemctl is-active --quiet swipecraft.service; then ok "служба swipecr
 
 pid="$(systemctl show -p MainPID --value swipecraft.service 2>/dev/null || echo 0)"
 if [[ "$pid" != "0" ]] && [[ -d "/proc/$pid" ]]; then
-  rm3=$(( $(awk '/VmRSS/{print $2}' "/proc/$pid/status" 2>/dev/null || echo 0) / 1024 ))
+  rss=$(( $(awk '/VmRSS/{print $2}' "/proc/$pid/status" 2>/dev/null || echo 0) / 1024 ))
   etim="$(ps -o etim= -p "$pid" | tr -d ' ')"
-  ok "процесс pid=$pid, RSS=${rm3}MB, uptime=$etim"
-  (( rm3 < 6144 )) || bad "RSS ${rm3}MB близко к MemoryMax=7G"
+  ok "процесс pid=$pid, RSS=${rss}MB, uptime=$etim"
+  (( rss < 6144 )) || bad "RSS ${rss}MB близко к MemoryMax=7G"
 else
   bad "процесс bedrock_server не найден"
 fi
@@ -71,8 +71,8 @@ else
   bad "лог $LOG отсутствует"
 fi
 
-du3="$( { df --output=pcent "$ROOT" || true; } | tail -1 | tr -dc '0-9')"
-(( du3 < 85 )) && ok "диск занят на ${du3}%" || bad "диск занят на ${du3}%"
+disk="$( { df --output=pcent "$ROOT" || true; } | tail -1 | tr -dc '0-9')"
+(( disk < 85 )) && ok "диск занят на ${disk}%" || bad "диск занят на ${disk}%"
 
 core="$(nproc)"
 load1="$(cut -d' ' -f1 /proc/loadavg)"
@@ -89,8 +89,8 @@ else
 fi
 
 bd="$ROOT/packs/behavior_packs/swipecraft_bp"
-ln3="$( { grep -E '^level-name=' "$prop" || true; } 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]')"
-wd="$ROOT/server/worlds/$ln3"
+leve="$( { grep -E '^level-name=' "$prop" || true; } 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+wd="$ROOT/server/worlds/$leve"
 if [[ ! -f "$bd/manifest.json" ]]; then
   bad "пака нет в $bd — выполни deploy/deploy-packs.sh"
 elif [[ -f "$wd/world_behavior_packs.json" ]]; then
@@ -98,9 +98,9 @@ elif [[ -f "$wd/world_behavior_packs.json" ]]; then
   if [[ -z "$pu" ]]; then
     ok "пак уложен (uuid не прочитал: нет python3/jq/node — сверку пропускаю)"
   elif grep -q "$pu" "$wd/world_behavior_packs.json"; then
-    ok "пак $pu привязан к миру $ln3"
+    ok "пак $pu привязан к миру $leve"
   else
-    bad "мир $ln3 не знает про пак $pu — выполни deploy/deploy-packs.sh"
+    bad "мир $leve не знает про пак $pu — выполни deploy/deploy-packs.sh"
   fi
 else
   bad "нет $wd/world_behavior_packs.json: паки лежат на диске, но в мир не подключены"
@@ -108,11 +108,11 @@ fi
 
 if [[ -d "$ROOT/packs" ]]; then
   fo="$(stat -c '%U' "$ROOT/packs" 2>/dev/null || echo '?')"
-  su3="$(systemctl show -p User --value swipecraft.service 2>/dev/null || true)"
-  if [[ -z "$su3" || "$su3" == "$fo" ]]; then
+  serv="$(systemctl show -p User --value swipecraft.service 2>/dev/null || true)"
+  if [[ -z "$serv" || "$serv" == "$fo" ]]; then
     ok "файлы паков принадлежат $fo (службы с другим пользователем нет или совпадает)"
   else
-    bad "файлы в $ROOT/packs принадлежат $fo, а служба работает от $su3 — проверь права (0644/0755) или chown -R $su3 $ROOT/packs"
+    bad "файлы в $ROOT/packs принадлежат $fo, а служба работает от $serv — проверь права (0644/0755) или chown -R $serv $ROOT/packs"
   fi
 fi
 

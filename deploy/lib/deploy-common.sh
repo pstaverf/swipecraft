@@ -55,7 +55,7 @@ resolve_root() {
 }
 
 resolve_owner() {
-  local owne3=""
+  local wnr=""
   if [[ -n "${BDS_OWNER:-}" ]]; then
     local user="${BDS_OWNER%%:*}"
     if ! id -u "$user" >/dev/null 2>&1; then
@@ -67,19 +67,19 @@ resolve_owner() {
   local probe=""
   for probe in "${ROOT:-}/server/bedrock_server" "${ROOT:-}/server" "${ROOT:-}"; do
     [[ -e "$probe" ]] || continue
-    owne3="$(stat -c '%U:%G' "$probe" 2>/dev/null || true)"
-    [[ -n "$owne3" ]] && break
+    wnr="$(stat -c '%U:%G' "$probe" 2>/dev/null || true)"
+    [[ -n "$wnr" ]] && break
   done
-  if [[ -z "$owne3" ]]; then
+  if [[ -z "$wnr" ]]; then
     local fall="${SUDO_USER:-$(id -un)}"
-    owne3="$fall:$(id -gn "$fall" 2>/dev/null || echo "$fall")"
-    warn "не смог вычислить владельца установки, беру $owne3 (переопредели явно: BDS_OWNER=user:group)"
+    wnr="$fall:$(id -gn "$fall" 2>/dev/null || echo "$fall")"
+    warn "не смог вычислить владельца установки, беру $wnr (переопредели явно: BDS_OWNER=user:group)"
   fi
-  local user="${owne3%%:*}"
+  local user="${wnr%%:*}"
   if ! id -u "$user" >/dev/null 2>&1; then
     die "владелец '$user' из stat не найден в passwd (удалённый пользователь?). Передай BDS_OWNER=user:group"
   fi
-  printf '%s' "$owne3"
+  printf '%s' "$wnr"
 }
 
 chown_or_warn() {

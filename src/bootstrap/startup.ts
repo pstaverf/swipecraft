@@ -14,7 +14,7 @@ import * as sbp from "../world/spawnbuild";
 import * as totemsProbe from "../world/totems";
 import * as anticheatProbe from "../security/anticheat";
 import * as spawnProbe from "../world/spawn";
-import * as rp5 from "../meta/ranks";
+import * as rnks from "../meta/ranks";
 import * as economyProbe from "../meta/economy";
 import * as hudProbe from "../ui/hud";
 
@@ -34,7 +34,7 @@ globalThis.__swipecraftProbe = {
   totems: totemsProbe,
   anticheat: anticheatProbe,
   spawn: spawnProbe,
-  ranks: rp5,
+  ranks: rnks,
   economy: economyProbe,
   hud: hudProbe,
 };

@@ -1,4 +1,4 @@
-export const conf3 = {
+export const CONFIG = {
   brand: "Swipecraft",
   lobby: {
     x: 0,
@@ -123,7 +123,7 @@ export const conf3 = {
   },
 } as const;
 
-export const sk2 = {
+export const STORE_KEYS = {
   season: "sw:season",
   border: "sw:border",
   acConfig: "sw:ac:cfg",

@@ -1,9 +1,9 @@
-import type { ei5, lt2 } from "./types";
+import type { vntd, lttb } from "./types";
 
 const minu = 60_000;
 const HOUR = 60 * minu;
 
-export const es = {
+export const EVENT_SCHEDULE = {
   intervalMs: 6 * HOUR,
   minPlayers: 3,
   postponeMs: 15 * minu,
@@ -16,7 +16,7 @@ export const es = {
   rotationMemory: 3,
 } as const;
 
-export const eo: ei5[] = [
+export const EVENT_ORDER: vntd[] = [
   "airdrop",
   "bloodmoon",
   "koth",
@@ -26,7 +26,7 @@ export const eo: ei5[] = [
   "lifesteal",
 ];
 
-export const al3: lt2 = {
+export const aird: lttb = {
   guaranteed: [
     { item: "minecraft:netherite_ingot", amount: 1 },
     { item: "minecraft:diamond_block", amount: 2 },
@@ -46,7 +46,7 @@ export const al3: lt2 = {
   ],
 };
 
-export const bl3: lt2 = {
+export const bss: lttb = {
   guaranteed: [
     { item: "minecraft:netherite_ingot", amount: 2 },
     { item: "minecraft:diamond_block", amount: 3 },
@@ -63,7 +63,7 @@ export const bl3: lt2 = {
   ],
 };
 
-export const kl2: lt2 = {
+export const kth: lttb = {
   guaranteed: [{ item: "minecraft:diamond_block", amount: 2 }],
   rolls: 3,
   pool: [
@@ -75,7 +75,7 @@ export const kl2: lt2 = {
   ],
 };
 
-export const bl: lt2 = {
+export const bl: lttb = {
   guaranteed: [{ item: "minecraft:golden_apple", amount: 3 }],
   rolls: 3,
   pool: [
@@ -87,7 +87,7 @@ export const bl: lt2 = {
   ],
 };
 
-export const bbl: lt2 = {
+export const bbl: lttb = {
   guaranteed: [],
   rolls: 1,
   pool: [
@@ -99,17 +99,17 @@ export const bbl: lt2 = {
   ],
 };
 
-export const even = {
+export const EVENTS = {
   airdrop: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 15 * minu,
     fallMs: 8000,
     minRadius: 150,
     maxRadius: 1400,
-    loot: al3,
+    loot: aird,
   },
   bloodmoon: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 20 * minu,
     waveEveryMs: 25_000,
     waveSize: 3,
@@ -125,19 +125,19 @@ export const even = {
     maxMobsAlive: 24,
   },
   koth: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 12 * minu,
     radius: 7,
     requiredSeconds: 60,
     minInsideSeconds: 20,
     decayPerSecond: 0.6,
     contestedFreeze: true,
-    loot: kl2,
+    loot: kth,
     minRadius: 200,
     maxRadius: 900,
   },
   bossraid: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 20 * minu,
     entityId: "swipecraft:war_boss",
     fallbackEntityId: "minecraft:ravager",
@@ -149,7 +149,7 @@ export const even = {
     minionCount: 3,
     minDamageShare: 0.05,
     minParticipationSeconds: 20,
-    loot: bl3,
+    loot: bss,
     spawnRadius: 40,
     nearRadius: 40,
     searchRadius: 96,
@@ -161,7 +161,7 @@ export const even = {
     announceEveryMs: 120_000,
   },
   doubleloot: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 60 * minu,
     breakChance: 0.45,
     mobChance: 0.4,
@@ -187,14 +187,14 @@ export const even = {
     mobBonusItem: "minecraft:experience_bottle",
   },
   bountyhunt: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 30 * minu,
     minKills: 1,
     glowingRefreshMs: 20_000,
     loot: bl,
   },
   lifesteal: {
-    minPlayers: es.minPlayers,
+    minPlayers: EVENT_SCHEDULE.minPlayers,
     durationMs: 60 * minu,
     maxLevel: 6,
     minLevel: -3,
@@ -208,7 +208,7 @@ export const even = {
   },
 } as const;
 
-export const el: Record<ei5, { ru: string; en: string }> = {
+export const el: Record<vntd, { ru: string; en: string }> = {
   airdrop: { ru: "Аирдроп", en: "Airdrop" },
   bloodmoon: { ru: "Кровавая луна", en: "Blood moon" },
   koth: { ru: "Царь горы", en: "King of the hill" },

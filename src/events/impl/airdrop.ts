@@ -1,13 +1,13 @@
 import { BlockPermutation, world } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { d2, rpir } from "../../kernel/util";
-import { br3 } from "../../world/border";
-import { anno2, nd2, sa2, ta } from "../api";
-import { even } from "../config";
-import { fc2, rt5 } from "../loot";
-import type { ae2, eh, fr2 } from "../types";
+import { distance2d, rpir } from "../../kernel/util";
+import { bord } from "../../world/border";
+import { ann3, numd, soun, ta } from "../api";
+import { EVENTS } from "../config";
+import { fllc, rllt } from "../loot";
+import type { acti, eh, fini } from "../types";
 
-const conf3 = even.airdrop;
+const CONFIG = EVENTS.airdrop;
 
 const fs = (x: number, z: number): number | undefined => {
   try {
@@ -20,10 +20,10 @@ const fs = (x: number, z: number): number | undefined => {
   }
 };
 
-const sc3 = (active: ae2): boolean => {
-  const x = nd2(active, "x");
-  const y = nd2(active, "y");
-  const z = nd2(active, "z");
+const sc2 = (active: acti): boolean => {
+  const x = numd(active, "x");
+  const y = numd(active, "y");
+  const z = numd(active, "z");
   try {
     const dimension = world.getDimension("overworld");
     const block = dimension.getBlock({ x, y, z });
@@ -31,9 +31,9 @@ const sc3 = (active: ae2): boolean => {
     block.setPermutation(BlockPermutation.resolve("minecraft:chest"));
     const container = block.getComponent("minecraft:inventory")?.container;
     if (container) {
-      fc2(container, conf3.loot);
+      fllc(container, CONFIG.loot);
     } else {
-      for (const stack of rt5(conf3.loot)) {
+      for (const stack of rllt(CONFIG.loot)) {
         dimension.spawnItem(stack, { x: x + 0.5, y: y + 0.5, z: z + 0.5 });
       }
     }
@@ -45,10 +45,10 @@ const sc3 = (active: ae2): boolean => {
   }
 };
 
-const beam = (active: ae2, progress: number): void => {
-  const x = nd2(active, "x");
-  const y = nd2(active, "y");
-  const z = nd2(active, "z");
+const beam = (active: acti, progress: number): void => {
+  const x = numd(active, "x");
+  const y = numd(active, "y");
+  const z = numd(active, "z");
   try {
     const dimension = world.getDimension("overworld");
     const height = 40 - Math.floor(40 * progress);
@@ -62,16 +62,16 @@ const beam = (active: ae2, progress: number): void => {
 
 export const ae: eh = {
   id: "airdrop",
-  minPlayers: conf3.minPlayers,
-  defaultDurationMs: conf3.durationMs,
+  minPlayers: CONFIG.minPlayers,
+  defaultDurationMs: CONFIG.durationMs,
 
-  start(active: ae2): void {
-    const border = Math.max(conf3.minRadius + 60, br3() - 80);
-    const maxRadius = Math.min(conf3.maxRadius, border);
-    let poin: { x: number; z: number } = rpir(conf3.minRadius, Math.max(conf3.minRadius + 20, maxRadius));
+  start(active: acti): void {
+    const border = Math.max(CONFIG.minRadius + 60, bord() - 80);
+    const maxRadius = Math.min(CONFIG.maxRadius, border);
+    let poin: { x: number; z: number } = rpir(CONFIG.minRadius, Math.max(CONFIG.minRadius + 20, maxRadius));
     let y = fs(poin.x, poin.z);
     for (let atte = 0; atte < 12 && y === undefined; atte += 1) {
-      poin = rpir(conf3.minRadius, Math.max(conf3.minRadius + 20, maxRadius));
+      poin = rpir(CONFIG.minRadius, Math.max(CONFIG.minRadius + 20, maxRadius));
       y = fs(poin.x, poin.z);
     }
     if (y === undefined) {
@@ -86,36 +86,36 @@ export const ae: eh = {
     active.data.landedAt = 0;
 
     ta("ev.airdrop.title", undefined, "ev.airdrop.subtitle");
-    sa2("mob.enderdragon.growl", 1.2);
-    anno2("ev.airdrop.coords", { x: poin.x, y, z: poin.z, dist: Math.round(d2({ x: poin.x, y, z: poin.z }, { x: 0, y: 0, z: 0 })) });
+    soun("mob.enderdragon.growl", 1.2);
+    ann3("ev.airdrop.coords", { x: poin.x, y, z: poin.z, dist: Math.round(distance2d({ x: poin.x, y, z: poin.z }, { x: 0, y: 0, z: 0 })) });
   },
 
-  tick(active: ae2, now: number): void {
-    const elap = now - active.startedAt;
-    const progress = Math.min(1, elap / conf3.fallMs);
+  tick(active: acti, now: number): void {
+    const elapsed = now - active.startedAt;
+    const progress = Math.min(1, elapsed / CONFIG.fallMs);
     if (progress < 1) {
       beam(active, progress);
       return;
     }
     if (active.data.spawned === true) return;
-    const ok = sc3(active);
+    const ok = sc2(active);
     active.data.landedAt = now;
     if (!ok) return;
     ta("ev.airdrop.landed", undefined);
-    sa2("random.anvil_land", 0.8);
-    anno2("ev.airdrop.open", {
-      x: Math.round(nd2(active, "x")),
-      y: Math.round(nd2(active, "y")),
-      z: Math.round(nd2(active, "z")),
+    soun("random.anvil_land", 0.8);
+    ann3("ev.airdrop.open", {
+      x: Math.round(numd(active, "x")),
+      y: Math.round(numd(active, "y")),
+      z: Math.round(numd(active, "z")),
     });
   },
 
-  finish(active: ae2, reason: fr2): void {
+  finish(active: acti, reason: fini): void {
     if (active.data.spawned !== true && reason !== "manual") {
-      sc3(active);
+      sc2(active);
     }
     if (active.data.spawned === true && reason === "timeout") {
-      anno2("ev.airdrop.timeout", {});
+      ann3("ev.airdrop.timeout", {});
     }
   },
 };

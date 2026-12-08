@@ -1,38 +1,38 @@
 import { Player, world } from "@minecraft/server";
-import { conf3, sk2 } from "../config";
-import { lwj, swj } from "../kernel/store";
-import type { ae4 } from "../types/domain";
+import { CONFIG, STORE_KEYS } from "../config";
+import { lwj, saveWorldJson } from "../kernel/store";
+import type { AuditEntry } from "../types/domain";
 
-let entries: ae4[] = [];
+let entries: AuditEntry[] = [];
 let dirty = false;
 
-export const ia2 = (): void => {
-  entries = lwj<ae4[]>(sk2.audit, []);
+export const ntdt = (): void => {
+  entries = lwj<AuditEntry[]>(STORE_KEYS.audit, []);
 };
 
 export const audit = (actor: string, action: string, target: string, detail: string): void => {
   entries.push({ t: Date.now(), actor, action, target, detail });
-  if (entries.length > conf3.profiles.maxAuditEntries) {
-    entries = entries.slice(-conf3.profiles.maxAuditEntries);
+  if (entries.length > CONFIG.profiles.maxAuditEntries) {
+    entries = entries.slice(-CONFIG.profiles.maxAuditEntries);
   }
   dirty = true;
 };
 
-export const fa2 = (): void => {
+export const flsh = (): void => {
   if (!dirty) return;
-  swj(sk2.audit, entries);
+  saveWorldJson(STORE_KEYS.audit, entries);
   dirty = false;
 };
 
-export const ra = (count: number): ae4[] => entries.slice(-count);
+export const ra = (count: number): AuditEntry[] => entries.slice(-count);
 
 export const ap = (): Player[] =>
   world.getAllPlayers().filter((player) => player.hasTag("admin"));
 
-export const na = (message: string): void => {
-  const admi = ap();
-  if (admi.length === 0) return;
-  for (const admin of admi) {
+export const notifyAdmins = (message: string): void => {
+  const dmns = ap();
+  if (dmns.length === 0) return;
+  for (const admin of dmns) {
     try {
       admin.sendMessage(message);
     } catch {
@@ -41,7 +41,7 @@ export const na = (message: string): void => {
   }
 };
 
-export const ar4 = (count: number): string[] =>
+export const audi = (count: number): string[] =>
   ra(count).map((entry) => {
     const time = new Date(entry.t).toISOString().slice(11, 19);
     return `${time} ${entry.actor} -> ${entry.action} ${entry.target} ${entry.detail}`.trim();

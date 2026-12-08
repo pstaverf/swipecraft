@@ -20,9 +20,9 @@ ad="$ROOT/backups/world-archive"
 [[ -f "$prop" ]] || die "нет $prop"
 owne="$(resolve_owner)"
 
-ln3="$(grep -E '^level-name=' "$prop" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
-[[ -n "$ln3" ]] || die "не смог прочитать level-name"
-wd="$ROOT/server/worlds/$ln3"
+leve="$(grep -E '^level-name=' "$prop" | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+[[ -n "$leve" ]] || die "не смог прочитать level-name"
+wd="$ROOT/server/worlds/$leve"
 [[ -d "$wd" ]] || die "мир не найден: $wd"
 
 stam="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -35,10 +35,10 @@ systemctl stop swipecraft.service
 log "бэкап перед вайпом"
 ROOT="$ROOT" bash "$ROOT/deploy/backup.sh"
 
-log "архивация мира $ln3"
+log "архивация мира $leve"
 mkdir -p "$ad"
-mv "$wd" "$ad/${ln3}-${stam}"
-chown -R root:root "$ad/${ln3}-${stam}"
+mv "$wd" "$ad/${leve}-${stam}"
+chown -R root:root "$ad/${leve}-${stam}"
 
 log "ротация сида: $SEED"
 if grep -qE '^level-seed=' "$prop"; then
@@ -52,15 +52,15 @@ fi
 
 log "запуск с новым миром"
 systemctl start swipecraft.service
-read3=0
+rd=0
 for _ in $(seq 1 90); do
-  if tail -n 300 "$ROOT/logs/console.log" | grep -qE 'Server started\.'; then read3=1; break; fi
+  if tail -n 300 "$ROOT/logs/console.log" | grep -qE 'Server started\.'; then rd=1; break; fi
   systemctl is-active --quiet swipecraft.service || break
   sleep 2
 done
 
-if [[ $read3 -eq 1 ]]; then
-  log "сезон сброшен, новый сид $SEED, старый мир в $ad/${ln3}-${stam}"
+if [[ $rd -eq 1 ]]; then
+  log "сезон сброшен, новый сид $SEED, старый мир в $ad/${leve}-${stam}"
   log "не забудь: пересоздать лобби и проверить границу (/sw:admin -> border)"
 else
   die "сервер не поднялся после вайпа, лог: $ROOT/logs/console.log"

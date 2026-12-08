@@ -1,12 +1,12 @@
 import { Block, Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
 import { log } from "../../kernel/logger";
-import { d3 } from "../../kernel/util";
-import { anno2, nd2, pr5, rp4, ret, sa2, ta } from "../api";
-import { even } from "../config";
-import { gs, rt5 } from "../loot";
-import type { ae2, eh, fr2 } from "../types";
+import { dstn } from "../../kernel/util";
+import { ann3, numd, pr2, rp2, ret, soun, ta } from "../api";
+import { EVENTS } from "../config";
+import { gs, rllt } from "../loot";
+import type { acti, eh, fini } from "../types";
 
-const conf3 = even.bloodmoon;
+const CONFIG = EVENTS.bloodmoon;
 const TAG = "sw:bloodmoon";
 
 const hb = ["lava", "water", "powder_snow", "fire", "cactus", "vine", "cobweb", "sculk_vein"];
@@ -20,7 +20,7 @@ const ial = (block: Block | undefined): boolean => {
   }
 };
 
-const ih2 = (block: Block | undefined): boolean => {
+const ih = (block: Block | undefined): boolean => {
   if (!block) return true;
   try {
     if (block.isLiquid) return true;
@@ -46,52 +46,52 @@ const tg = (dimension: Dimension, x: number, z: number, ny: number): Block | und
       return undefined;
     }
     if (!block) continue;
-    if (ial(block) || ih2(block)) continue;
+    if (ial(block) || ih(block)) continue;
     return block;
   }
   return undefined;
 };
 
-export const sss = (dimension: Dimension, orig: Vector3): Vector3 | undefined => {
-  for (let atte = 0; atte < conf3.spawnAttempts; atte += 1) {
+export const sss = (dimension: Dimension, rgn: Vector3): Vector3 | undefined => {
+  for (let atte = 0; atte < CONFIG.spawnAttempts; atte += 1) {
     const angl = Math.random() * Math.PI * 2;
-    const distance = conf3.spawnMinRadius + Math.random() * (conf3.spawnMaxRadius - conf3.spawnMinRadius);
-    const x = Math.round(orig.x + Math.cos(angl) * distance);
-    const z = Math.round(orig.z + Math.sin(angl) * distance);
-    const grou = tg(dimension, x, z, Math.round(orig.y));
+    const distance = CONFIG.spawnMinRadius + Math.random() * (CONFIG.spawnMaxRadius - CONFIG.spawnMinRadius);
+    const x = Math.round(rgn.x + Math.cos(angl) * distance);
+    const z = Math.round(rgn.z + Math.sin(angl) * distance);
+    const grou = tg(dimension, x, z, Math.round(rgn.y));
     if (!grou) continue;
     const feet = { x, y: grou.y + 1, z };
-    let bloc = false;
-    for (let step = 0; step < conf3.headroom; step += 1) {
+    let blck = false;
+    for (let step = 0; step < CONFIG.headroom; step += 1) {
       let air: Block | undefined;
       try {
         air = dimension.getBlock({ x: feet.x, y: feet.y + step, z: feet.z });
       } catch {
-        bloc = true;
+        blck = true;
         break;
       }
-      if (!ial(air) || ih2(air)) {
-        bloc = true;
+      if (!ial(air) || ih(air)) {
+        blck = true;
         break;
       }
     }
-    if (bloc) continue;
+    if (blck) continue;
     const below = dimension.getBlock({ x, y: grou.y, z });
-    if (!below || ial(below) || ih2(below)) continue;
+    if (!below || ial(below) || ih(below)) continue;
     return { x: x + 0.5, y: feet.y, z: z + 0.5 };
   }
   return undefined;
 };
 
-const ca3 = (anchor: Player): number => {
+const coun = (anch: Player): number => {
   try {
-    return anchor.dimension.getEntities({ tags: [TAG], location: anchor.location, maxDistance: 64 }).length;
+    return anch.dimension.getEntities({ tags: [TAG], location: anch.location, maxDistance: 64 }).length;
   } catch {
     return 0;
   }
 };
 
-const ds2 = (mob: Entity): void => {
+const dama = (mob: Entity): void => {
   try {
     const block = mob.dimension.getBlock(mob.location);
     if (block && !ial(block)) mob.applyDamage(1);
@@ -100,28 +100,28 @@ const ds2 = (mob: Entity): void => {
   }
 };
 
-const sw2 = (active: ae2): void => {
+const sw2 = (active: acti): void => {
   const players = world.getAllPlayers().filter((player) => player.dimension.id === "overworld");
   if (players.length === 0) return;
   let spawned = 0;
   let skipped = 0;
-  for (let index = 0; index < conf3.waveSize; index += 1) {
-    const anchor = pr5(players);
-    if (ca3(anchor) >= conf3.maxMobsAlive) {
+  for (let index = 0; index < CONFIG.waveSize; index += 1) {
+    const anch = pr2(players);
+    if (coun(anch) >= CONFIG.maxMobsAlive) {
       skipped += 1;
       continue;
     }
-    const spot = sss(anchor.dimension, anchor.location);
+    const spot = sss(anch.dimension, anch.location);
     if (!spot) {
       skipped += 1;
       continue;
     }
     try {
-      const mob = anchor.dimension.spawnEntity(pr5(conf3.mobs), spot);
+      const mob = anch.dimension.spawnEntity(pr2(CONFIG.mobs), spot);
       mob.addTag(TAG);
-      mob.addEffect("strength", conf3.effectDurationSec, { amplifier: 1, showParticles: false });
-      mob.addEffect("speed", conf3.effectDurationSec, { amplifier: 0, showParticles: false });
-      mob.addEffect("resistance", conf3.effectDurationSec, { amplifier: 0, showParticles: false });
+      mob.addEffect("strength", CONFIG.effectDurationSec, { amplifier: 1, showParticles: false });
+      mob.addEffect("speed", CONFIG.effectDurationSec, { amplifier: 0, showParticles: false });
+      mob.addEffect("resistance", CONFIG.effectDurationSec, { amplifier: 0, showParticles: false });
       spawned += 1;
     } catch (error) {
       log.error("events:bloodmoon", `спавн: ${String(error)}`);
@@ -129,39 +129,39 @@ const sw2 = (active: ae2): void => {
     }
   }
   active.data.lastWaveAt = Date.now();
-  active.data.spawned = nd2(active, "spawned") + spawned;
-  active.data.skipped = nd2(active, "skipped") + skipped;
+  active.data.spawned = numd(active, "spawned") + spawned;
+  active.data.skipped = numd(active, "skipped") + skipped;
   if (spawned === 0 && skipped > 0) {
-    anno2("ev.bloodmoon.noPlace", {});
+    ann3("ev.bloodmoon.noPlace", {});
   }
 };
 
-const ru2 = (player: Player): number => {
-  let remo = 0;
+const remo = (player: Player): number => {
+  let rmvd = 0;
   try {
-    const near2 = player.dimension.getEntities({ tags: [TAG], location: player.location, maxDistance: 48 });
-    for (const entity of near2) {
-      if (d3(entity.location, player.location) > 48) continue;
+    const nrb = player.dimension.getEntities({ tags: [TAG], location: player.location, maxDistance: 48 });
+    for (const entity of nrb) {
+      if (dstn(entity.location, player.location) > 48) continue;
       const block = player.dimension.getBlock(entity.location);
       if (block && !ial(block)) {
         entity.remove();
-        remo += 1;
+        rmvd += 1;
       } else {
-        ds2(entity);
+        dama(entity);
       }
     }
   } catch {
-    return remo;
+    return rmvd;
   }
-  return remo;
+  return rmvd;
 };
 
-export const be2: eh = {
+export const bloo: eh = {
   id: "bloodmoon",
-  minPlayers: conf3.minPlayers,
-  defaultDurationMs: conf3.durationMs,
+  minPlayers: CONFIG.minPlayers,
+  defaultDurationMs: CONFIG.durationMs,
 
-  start(active: ae2): void {
+  start(active: acti): void {
     try {
       world.setTimeOfDay(18000);
     } catch (error) {
@@ -173,8 +173,8 @@ export const be2: eh = {
     active.data.skipped = 0;
     active.data.bonus = 0;
     ta("ev.bloodmoon.title", undefined, "ev.bloodmoon.subtitle");
-    sa2("mob.wither.spawn", 0.7);
-    anno2("ev.bloodmoon.announce", { minutes: Math.round(conf3.durationMs / 60_000) });
+    soun("mob.wither.spawn", 0.7);
+    ann3("ev.bloodmoon.announce", { minutes: Math.round(CONFIG.durationMs / 60_000) });
     sw2(active);
   },
 
@@ -186,46 +186,46 @@ export const be2: eh = {
     }
   },
 
-  tick(active: ae2, now: number): void {
-    const last = nd2(active, "lastWaveAt", now);
-    if (now - last < conf3.waveEveryMs) return;
-    active.data.waves = nd2(active, "waves") + 1;
+  tick(active: acti, now: number): void {
+    const last = numd(active, "lastWaveAt", now);
+    if (now - last < CONFIG.waveEveryMs) return;
+    active.data.waves = numd(active, "waves") + 1;
     sw2(active);
-    for (const player of world.getAllPlayers()) ru2(player);
+    for (const player of world.getAllPlayers()) remo(player);
     if (Math.random() < 0.2) {
-      sa2("ambient.cave", 0.6);
+      soun("ambient.cave", 0.6);
     }
   },
 
-  onEntityDie(active: ae2, entity: Entity, killer: Player | undefined): void {
+  onEntityDie(active: acti, entity: Entity, killer: Player | undefined): void {
     if (!entity.hasTag(TAG)) return;
     if (!killer) return;
-    if (Math.random() > conf3.bonusChance) return;
-    const stacks = rt5(conf3.bonusLoot);
+    if (Math.random() > CONFIG.bonusChance) return;
+    const stacks = rllt(CONFIG.bonusLoot);
     gs(killer, stacks);
-    active.data.bonus = nd2(active, "bonus") + stacks.length;
-    anno2("ev.bloodmoon.bonus", { player: killer.name, item: stacks.map((stack) => stack.typeId.replace("minecraft:", "")).join(", ") });
+    active.data.bonus = numd(active, "bonus") + stacks.length;
+    ann3("ev.bloodmoon.bonus", { player: killer.name, item: stacks.map((stack) => stack.typeId.replace("minecraft:", "")).join(", ") });
   },
 
-  finish(active: ae2, reason: fr2): void {
+  finish(active: acti, reason: fini): void {
     ret(TAG);
     if (reason === "timeout" || reason === "completed") {
       ta("ev.bloodmoon.end", undefined);
-      sa2("random.levelup", 0.8);
-      anno2("ev.bloodmoon.summary", {
-        waves: nd2(active, "waves"),
-        spawned: nd2(active, "spawned"),
-        skipped: nd2(active, "skipped"),
-        bonus: nd2(active, "bonus"),
+      soun("random.levelup", 0.8);
+      ann3("ev.bloodmoon.summary", {
+        waves: numd(active, "waves"),
+        spawned: numd(active, "spawned"),
+        skipped: numd(active, "skipped"),
+        bonus: numd(active, "bonus"),
       });
     }
     active.data.lastWaveAt = 0;
     for (const player of world.getAllPlayers()) {
       try {
-        const near2 = player.dimension
+        const nrb = player.dimension
           .getEntities({ tags: [TAG], location: player.location, maxDistance: 48 })
-          .filter((entity) => d3(entity.location, player.location) < 48);
-        for (const entity of near2) entity.remove();
+          .filter((entity) => dstn(entity.location, player.location) < 48);
+        for (const entity of nrb) entity.remove();
       } catch {
         continue;
       }

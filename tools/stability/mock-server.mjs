@@ -1,22 +1,22 @@
-const regi2 = new Map();
+const rgst = new Map();
 
 const sign = (name) => {
-  let entry = regi2.get(name);
+  let entry = rgst.get(name);
   if (entry) return entry;
   entry = {
     handlers: [],
-    subscribe: (call) => {
-      entry.handlers.push(call);
-      return call;
+    subscribe: (callback) => {
+      entry.handlers.push(callback);
+      return callback;
     },
-    unsubscribe: (call) => {
-      const index = entry.handlers.indexOf(call);
+    unsubscribe: (callback) => {
+      const index = entry.handlers.indexOf(callback);
       if (index >= 0) entry.handlers.splice(index, 1);
     },
     dispatch: (event) => {
-      for (const call of [...entry.handlers]) {
+      for (const callback of [...entry.handlers]) {
         try {
-          call(event);
+          callback(event);
         } catch (error) {
           state.dispatchErrors.push(`${name}: ${String(error?.message ?? error)}`);
         }
@@ -24,11 +24,11 @@ const sign = (name) => {
       if (name === "after:entityDie") reap(event?.deadEntity);
     },
   };
-  regi2.set(name, entry);
+  rgst.set(name, entry);
   return entry;
 };
 
-const name2 = (prefix) =>
+const nmsp = (prefix) =>
   new Proxy(
     {},
     {
@@ -76,7 +76,7 @@ export const state = {
   kicked: [],
 };
 
-export const sc4 = (value) => {
+export const setc = (value) => {
   state.clock = value;
 };
 
@@ -86,7 +86,7 @@ export const advance = (ms) => {
 
 Date.now = () => state.clock;
 
-const bo3 = (key) => {
+const byte = (key) => {
   const value = state.props.get(key);
   if (typeof value === "string") return value.length;
   if (typeof value === "number" || typeof value === "boolean") return 8;
@@ -98,18 +98,18 @@ const bcf = (x, y, z) => {
   let container = state.blockContainers.get(key);
   if (container) return container;
   const holder = {};
-  container = mc2(holder, 27).container;
+  container = make(holder, 27).container;
   holder.container = container;
   state.blockContainers.set(key, holder);
   return container;
 };
 
-const ba2 = (location) => {
+const blockAt = (location) => {
   const y = Math.floor(location?.y ?? state.groundY);
   const x = Math.floor(location?.x ?? 0);
   const z = Math.floor(location?.z ?? 0);
   const bc = bcf(x, y, z);
-  const bi2 = { container: bc, size: 27 };
+  const bloc = { container: bc, size: 27 };
   const key = `${x}:${y}:${z}`;
   const haza = state.hazardAt.has(key);
   const override = state.blockOverrides.get(key);
@@ -125,8 +125,8 @@ const ba2 = (location) => {
     isSolidBlocking: !air && !haza,
     typeId,
     type: { id: typeId },
-    above: () => ba2({ x, y: y + 1, z }),
-    below: () => ba2({ x, y: y - 1, z }),
+    above: () => blockAt({ x, y: y + 1, z }),
+    below: () => blockAt({ x, y: y - 1, z }),
     setPermutation: (perm) => {
                   const id = perm?.type ?? perm?.id ?? perm;
       state.blockOverrides.set(key, typeof id === "string" ? id : "minecraft:air");
@@ -134,32 +134,32 @@ const ba2 = (location) => {
     getPermutation: () => ({ typeId, getState: () => ({}), getAllStates: () => ({}) }),
     getState: () => ({}),
     setState: () => {},
-    getComponent: (id) => (id === "minecraft:inventory" ? bi2 : undefined),
+    getComponent: (id) => (id === "minecraft:inventory" ? bloc : undefined),
     getContainer: () => bc,
     dimension: da(state.dimensionId),
   };
 };
 
 const ho = (entity, max) => {
-  const heal2 = {
+  const health = {
     currentValue: max,
     defaultValue: max,
     effectiveMax: max,
     effectiveMin: 0,
     resetToDefaultValue: () => {
-      heal2.currentValue = max;
+      health.currentValue = max;
     },
     resetToMaxValue: () => {
-      heal2.currentValue = max;
+      health.currentValue = max;
     },
     setCurrentValue: (value) => {
-      heal2.currentValue = Math.max(0, Math.min(max, value));
+      health.currentValue = Math.max(0, Math.min(max, value));
     },
   };
-  return heal2;
+  return health;
 };
 
-const bc2 = (entity) => (id) => {
+const bscm = (entity) => (id) => {
   if (id === "minecraft:health") return entity._health;
   if (id === "minecraft:inventory") return entity._inventory;
   if (id === "minecraft:nameable") return { allowNameTagging: true };
@@ -168,7 +168,7 @@ const bc2 = (entity) => (id) => {
   return undefined;
 };
 
-const mc2 = (entity, size = 36) => {
+const make = (entity, size = 36) => {
   const slots = new Array(size).fill(undefined);
   const container = {
     size,
@@ -179,22 +179,22 @@ const mc2 = (entity, size = 36) => {
     },
     addItem: (stack) => {
       for (let index = 0; index < size; index += 1) {
-        const curr2 = slots[index];
-        if (!curr2) {
+        const current = slots[index];
+        if (!current) {
           slots[index] = stack;
           return undefined;
         }
-        if (curr2.typeId === stack.typeId && curr2.amount + stack.amount <= curr2.maxAmount) {
-          curr2.amount += stack.amount;
+        if (current.typeId === stack.typeId && current.amount + stack.amount <= current.maxAmount) {
+          current.amount += stack.amount;
           return undefined;
         }
       }
       return stack;
     },
     removeItem: (index) => {
-      const remo = slots[index];
+      const rmvd = slots[index];
       slots[index] = undefined;
-      return remo ?? new isa("minecraft:air", 0);
+      return rmvd ?? new isa("minecraft:air", 0);
     },
     getSlot: (index) => slots[index],
     _slots: slots,
@@ -268,13 +268,13 @@ export const InputPermissionCategory = { Camera: "Camera", Movement: "Movement",
 export const CommandPermissionLevel = { Any: 0, GameDirectors: 1, Admin: 2, Host: 3, Owner: 4 };
 export const CustomCommandStatus = { Success: 0, Failure: 1 };
 export const CustomCommandParamType = { String: "String", Integer: "Integer", Float: "Float", Boolean: "Boolean", Enum: "Enum" };
-export const dos = { Android: 2, iOS: 3, Windows: 1 };
+export const dvcs = { Android: 2, iOS: 3, Windows: 1 };
 export const gt = { Survival: 0, Creative: 1, Adventure: 2, Spectator: 6 };
 export const ect = { Health: "minecraft:health", Inventory: "minecraft:inventory" };
 export const ict = { Enchantable: "minecraft:enchantable", Display: "minecraft:display" };
 export const bpa = { resolve: (id) => ({ id }) };
 
-const me3 = (typeId, location, dimension, hm = 20, prototype = ea3.prototype) => {
+const me = (typeId, location, dimension, hm = 20, prototype = enti.prototype) => {
   const entity = Object.assign(Object.create(prototype), {
     id: `e${state.nextId}`,
     typeId,
@@ -311,17 +311,17 @@ const me3 = (typeId, location, dimension, hm = 20, prototype = ea3.prototype) =>
     getEffect: (id) => entity._effects.get(id),
     removeEffect: (id) => entity._effects.delete(id),
     applyDamage: (amount, options) => {
-            const befo = {
+            const before = {
         hurtEntity: entity,
         damage: amount,
         damageSource: options?.damageSource ?? { cause: "entityAttack" },
         cancel: false,
       };
-      regi2.get("before:entityHurt")?.dispatch(befo);
-      if (befo.cancel) return false;
+      rgst.get("before:entityHurt")?.dispatch(before);
+      if (before.cancel) return false;
       entity._health.currentValue = Math.max(0, entity._health.currentValue - amount);
       if (entity._health.currentValue === 0) {
-        regi2.get("after:entityDie")?.dispatch({
+        rgst.get("after:entityDie")?.dispatch({
           deadEntity: entity,
           damageSource: options?.damageSource ?? { cause: "entityAttack" },
         });
@@ -330,7 +330,7 @@ const me3 = (typeId, location, dimension, hm = 20, prototype = ea3.prototype) =>
         const index = state.entities.indexOf(entity);
         if (index >= 0) state.entities.splice(index, 1);
       }
-      regi2.get("after:entityHurt")?.dispatch({ hurtEntity: entity, damage: amount, damageSource: options?.damageSource ?? { cause: "entityAttack" } });
+      rgst.get("after:entityHurt")?.dispatch({ hurtEntity: entity, damage: amount, damageSource: options?.damageSource ?? { cause: "entityAttack" } });
       return entity._health.currentValue === 0;
     },
     setHealth: (value) => {
@@ -347,22 +347,22 @@ const me3 = (typeId, location, dimension, hm = 20, prototype = ea3.prototype) =>
       if (index >= 0) state.entities.splice(index, 1);
     },
   });
-  entity.getComponent = bc2(entity);
+  entity.getComponent = bscm(entity);
   state.nextId += 1;
   entity._health = ho(entity, hm);
-  mc2(entity);
+  make(entity);
   state.entities.push(entity);
   return entity;
 };
 
-export class ea3 {}
-export class pa2 extends ea3 {}
+export class enti {}
+export class plrp extends enti {}
 
 export const bca = (x, y, z) => bcf(Math.floor(x), Math.floor(y), Math.floor(z));
 
 export const makePlayer = (id, name, location = { x: 0, y: 71, z: 0 }) => {
   const dimension = da(state.dimensionId);
-  const player = me3("minecraft:player", location, dimension, 20, pa2.prototype);
+  const player = me("minecraft:player", location, dimension, 20, plrp.prototype);
   player.id = id;
   player.name = name;
   player.nameTag = name;
@@ -413,20 +413,20 @@ export const makePlayer = (id, name, location = { x: 0, y: 71, z: 0 }) => {
     return true;
   };
   state.players.push(player);
-  regi2.get("after:playerSpawn")?.dispatch({ player, initialSpawn: true });
+  rgst.get("after:playerSpawn")?.dispatch({ player, initialSpawn: true });
   return player;
 };
 
 export const removePlayer = (player) => {
   const index = state.players.indexOf(player);
   if (index >= 0) state.players.splice(index, 1);
-  regi2.get("after:playerLeave")?.dispatch({ playerId: player.id, playerName: player.name, isClientLeft: true });
+  rgst.get("after:playerLeave")?.dispatch({ playerId: player.id, playerName: player.name, isClientLeft: true });
 };
 
 const da = (id) => ({
   id,
-  getBlock: (location) => ba2(location),
-  getTopmostBlock: (location) => ba2({ x: location.x, y: state.groundY, z: location.z }),
+  getBlock: (location) => blockAt(location),
+  getTopmostBlock: (location) => blockAt({ x: location.x, y: state.groundY, z: location.z }),
   getEntities: (quer) => {
     const tags = quer?.tags ?? [];
     return state.entities.filter((entity) => {
@@ -445,7 +445,7 @@ const da = (id) => ({
   },
   getEntity: (entityId) => state.entities.find((entity) => entity.id === entityId),
   getPlayers: () => state.players.slice(),
-  spawnEntity: (type, location) => me3(type, location ?? { x: 0, y: 71, z: 0 }, da(id), type === "swipecraft:war_boss" ? 520 : 20),
+  spawnEntity: (type, location) => me(type, location ?? { x: 0, y: 71, z: 0 }, da(id), type === "swipecraft:war_boss" ? 520 : 20),
   spawnItem: (stack, location) => {
     state.items.push({ stack, location: { ...location }, dimension: id });
     return { id: `i${state.nextId++}` };
@@ -454,8 +454,8 @@ const da = (id) => ({
     state.kicked.push({ player: "console", command });
     return { successCount: 1, result: 1, message: "" };
   },
-  spawnParticle: (pi2, location) => {
-    state.particles.push({ id: String(pi2), at: location, dimension: id });
+  spawnParticle: (prtc, location) => {
+    state.particles.push({ id: String(prtc), at: location, dimension: id });
   },
   applyExplosion: () => {},
   setTimeOfDay: (value) => {
@@ -473,7 +473,7 @@ const da = (id) => ({
   clearWeather: () => {},
 });
 
-const si4 = (participant) => {
+const sbIdentity = (participant) => {
   if (typeof participant === "string") return { displayName: participant, id: 0, isValid: true, getEntity: () => undefined };
   if (participant && typeof participant === "object" && "name" in participant) {
     return { displayName: participant.name, id: 0, isValid: true, getEntity: () => participant };
@@ -488,48 +488,48 @@ const mo = (id, displayName) => {
     isValid: true,
     scores: new Map(),
     setScore(participant, score) {
-      const iden = si4(participant);
+      const iden = sbIdentity(participant);
       objective.scores.set(iden.displayName, Math.trunc(score));
     },
     addScore(participant, delt) {
-      const iden = si4(participant);
+      const iden = sbIdentity(participant);
       const next = (objective.scores.get(iden.displayName) ?? 0) + Math.trunc(delt);
       objective.scores.set(iden.displayName, next);
       return next;
     },
     getScore(participant) {
-      return objective.scores.get(si4(participant).displayName);
+      return objective.scores.get(sbIdentity(participant).displayName);
     },
     getScores() {
-      return [...objective.scores.entries()].map(([participant, score]) => ({ participant: si4(participant), score }));
+      return [...objective.scores.entries()].map(([participant, score]) => ({ participant: sbIdentity(participant), score }));
     },
     getParticipants() {
-      return [...objective.scores.keys()].map((name) => si4(name));
+      return [...objective.scores.keys()].map((name) => sbIdentity(name));
     },
     hasParticipant(participant) {
-      return objective.scores.has(si4(participant).displayName);
+      return objective.scores.has(sbIdentity(participant).displayName);
     },
     removeParticipant(participant) {
-      return objective.scores.delete(si4(participant).displayName);
+      return objective.scores.delete(sbIdentity(participant).displayName);
     },
   };
   return objective;
 };
 
 const sa = () => ({
-  addObjective(oi2, displayName) {
-    if (state.scoreboard.objectives.has(oi2)) throw new Error(`mock: объектив ${oi2} уже есть`);
-    const objective = mo(oi2, displayName);
-    state.scoreboard.objectives.set(oi2, objective);
+  addObjective(obje, displayName) {
+    if (state.scoreboard.objectives.has(obje)) throw new Error(`mock: объектив ${obje} уже есть`);
+    const objective = mo(obje, displayName);
+    state.scoreboard.objectives.set(obje, objective);
     return objective;
   },
-  getObjective(oi2) {
-    return state.scoreboard.objectives.get(typeof oi2 === "string" ? oi2 : oi2?.id);
+  getObjective(obje) {
+    return state.scoreboard.objectives.get(typeof obje === "string" ? obje : obje?.id);
   },
   getObjectives: () => [...state.scoreboard.objectives.values()],
-  getParticipants: () => [...new Set([...state.scoreboard.objectives.values()].flatMap((objective) => [...objective.scores.keys()]))].map((name) => si4(name)),
-  removeObjective(oi2) {
-    const id = typeof oi2 === "string" ? oi2 : oi2?.id;
+  getParticipants: () => [...new Set([...state.scoreboard.objectives.values()].flatMap((objective) => [...objective.scores.keys()]))].map((name) => sbIdentity(name)),
+  removeObjective(obje) {
+    const id = typeof obje === "string" ? obje : obje?.id;
     for (const [slot, entry] of state.scoreboard.slots) {
       if (entry.objective.id === id) state.scoreboard.slots.delete(slot);
     }
@@ -539,14 +539,14 @@ const sa = () => ({
     return state.scoreboard.slots.get(dsi);
   },
   setObjectiveAtDisplaySlot(dsi, options) {
-    const prev = state.scoreboard.slots.get(dsi)?.objective;
+    const previous = state.scoreboard.slots.get(dsi)?.objective;
     state.scoreboard.slots.set(dsi, { objective: options.objective, sortOrder: options.sortOrder ?? 0 });
-    return prev;
+    return previous;
   },
   clearObjectiveAtDisplaySlot(dsi) {
-    const prev = state.scoreboard.slots.get(dsi)?.objective;
+    const previous = state.scoreboard.slots.get(dsi)?.objective;
     state.scoreboard.slots.delete(dsi);
-    return prev;
+    return previous;
   },
 });
 
@@ -561,12 +561,12 @@ export const scoreboardLines = (dsi = "Sidebar") => {
 export const scoreboardTitle = (dsi = "Sidebar") => state.scoreboard.slots.get(dsi)?.objective?.displayName;
 
 export const breakBlock = (player, location) => {
-  const block = ba2(location);
-  const befo = { block, dimension: player.dimension, player, itemStack: undefined, cancel: false };
-  regi2.get("before:playerBreakBlock")?.dispatch(befo);
-  if (befo.cancel) return { cancelled: true, placed: block.typeId };
+  const block = blockAt(location);
+  const before = { block, dimension: player.dimension, player, itemStack: undefined, cancel: false };
+  rgst.get("before:playerBreakBlock")?.dispatch(before);
+  if (before.cancel) return { cancelled: true, placed: block.typeId };
   state.blockOverrides.set(`${block.x}:${block.y}:${block.z}`, "minecraft:air");
-  regi2.get("after:playerBreakBlock")?.dispatch({
+  rgst.get("after:playerBreakBlock")?.dispatch({
     block,
     dimension: player.dimension,
     player,
@@ -580,9 +580,9 @@ export const breakBlock = (player, location) => {
 export const placeBlock = (player, location, typeId = "minecraft:cobblestone") => {
   const key = `${Math.floor(location.x)}:${Math.floor(location.y)}:${Math.floor(location.z)}`;
   state.blockOverrides.set(key, typeId);
-  const block = ba2(location);
-  regi2.get("after:playerPlaceBlock")?.dispatch({ block, dimension: player.dimension, player, headLocation: { ...location } });
-  return { placed: ba2(location).typeId };
+  const block = blockAt(location);
+  rgst.get("after:playerPlaceBlock")?.dispatch({ block, dimension: player.dimension, player, headLocation: { ...location } });
+  return { placed: blockAt(location).typeId };
 };
 
 export const explode = (at, options = {}) => {
@@ -591,7 +591,7 @@ export const explode = (at, options = {}) => {
     { x: Math.floor(at.x) + 1, y: Math.floor(at.y), z: Math.floor(at.z) },
     { x: Math.floor(at.x) - 1, y: Math.floor(at.y), z: Math.floor(at.z) },
   ];
-  let impa = coords.map((spot) => ba2(spot));
+  let impa = coords.map((spot) => blockAt(spot));
   const event = {
     dimension: da(options.dimensionId ?? state.dimensionId),
     source: options.source,
@@ -601,7 +601,7 @@ export const explode = (at, options = {}) => {
     },
     cancel: false,
   };
-  regi2.get("before:explosion")?.dispatch(event);
+  rgst.get("before:explosion")?.dispatch(event);
   const surv = event.cancel ? [] : impa;
   for (const block of surv) state.blockOverrides.set(`${block.x}:${block.y}:${block.z}`, "minecraft:air");
   return { cancelled: event.cancel, destroyed: surv.map((block) => ({ x: block.x, y: block.y, z: block.z })) };
@@ -609,7 +609,7 @@ export const explode = (at, options = {}) => {
 
 export const useItem = (player, itemStack) => {
   const event = { source: player, itemStack, cancel: false };
-  regi2.get("before:itemUse")?.dispatch(event);
+  rgst.get("before:itemUse")?.dispatch(event);
   return { cancelled: event.cancel };
 };
 
@@ -617,8 +617,8 @@ export const DisplaySlotId = { BelowName: "BelowName", List: "List", Sidebar: "S
 export const ObjectiveSortOrder = { Ascending: 0, Descending: 1 };
 
 export const world = {
-  beforeEvents: name2("before"),
-  afterEvents: name2("after"),
+  beforeEvents: nmsp("before"),
+  afterEvents: nmsp("after"),
   get scoreboard() {
     return sa();
   },
@@ -639,7 +639,7 @@ export const world = {
   },
   getDynamicPropertyIds: () => [...state.props.keys()],
   getDynamicPropertyTotalByteCount: () =>
-    state.byteOverride ?? [...state.props.keys()].reduce((sum, key) => sum + bo3(key), 0),
+    state.byteOverride ?? [...state.props.keys()].reduce((sum, key) => sum + byte(key), 0),
   setWeather: () => {},
   clearWeather: () => {},
   getTimeOfDay: () => state.timeOfDay,
@@ -676,8 +676,8 @@ export const system = {
   get currentTick() {
     return state.tick;
   },
-  beforeEvents: name2("system:before"),
-  afterEvents: name2("system:after"),
+  beforeEvents: nmsp("system:before"),
+  afterEvents: nmsp("system:after"),
   run: (fn) => {
     state.runQueue.push(fn);
     return state.runQueue.length;
@@ -710,10 +710,10 @@ export const tickOnce = () => {
       interval.fn();
     }
   }
-  for (const time2 of [...state.timeouts]) {
-    if (state.tick >= time2.at) {
-      state.timeouts.splice(state.timeouts.indexOf(time2), 1);
-      time2.fn();
+  for (const tmt of [...state.timeouts]) {
+    if (state.tick >= tmt.at) {
+      state.timeouts.splice(state.timeouts.indexOf(tmt), 1);
+      tmt.fn();
     }
   }
 };
@@ -723,20 +723,20 @@ export const tickTimes = (count) => {
 };
 
 export const dispatch = (name, event) => {
-  regi2.get(name)?.dispatch(event);
+  rgst.get(name)?.dispatch(event);
 };
 
 export const fire = (kind, name, event) => {
-  regi2.get(`${kind}:${name}`)?.dispatch(event);
+  rgst.get(`${kind}:${name}`)?.dispatch(event);
 };
 
 export const Block = class {};
 export const BlockPermutation = bpa;
 export const ItemStack = isa;
-export const Player = pa2;
-export const Entity = ea3;
+export const Player = plrp;
+export const Entity = enti;
 export const Dimension = {};
 export const Vector3 = (x, y, z) => ({ x, y, z });
-export const es3 = { Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet", Mainhand: "Mainhand", Offhand: "Offhand" };
-export const et2 = { get: (id) => ({ id }) };
+export const equi = { Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet", Mainhand: "Mainhand", Offhand: "Offhand" };
+export const et = { get: (id) => ({ id }) };
 export const md = { overworld: "minecraft:overworld" };

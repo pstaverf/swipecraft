@@ -5,44 +5,44 @@ import { deflateRawSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const ct4 = (() => {
-  const tabl2 = new Uint32Array(256);
+const crct = (() => {
+  const tbl = new Uint32Array(256);
   for (let i = 0; i < 256; i += 1) {
     let c = i;
     for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    tabl2[i] = c >>> 0;
+    tbl[i] = c >>> 0;
   }
-  return tabl2;
+  return tbl;
 })();
 
-const c3 = (buffer) => {
+const crc3 = (buffer) => {
   let crc = 0xffffffff;
-  for (let i = 0; i < buffer.length; i += 1) crc = ct4[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
+  for (let i = 0; i < buffer.length; i += 1) crc = crct[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 };
 
 const walk = async (dir, base = dir, prefix = "") => {
   const entries = await readdir(dir, { withFileTypes: true });
-  const file2 = [];
+  const fls = [];
   for (const entry of entries) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) file2.push(...(await walk(full, base, prefix)));
-    else file2.push({ full, name: `${prefix}${relative(base, full).split("\\").join("/")}` });
+    if (entry.isDirectory()) fls.push(...(await walk(full, base, prefix)));
+    else fls.push({ full, name: `${prefix}${relative(base, full).split("\\").join("/")}` });
   }
-  return file2;
+  return fls;
 };
 
-const zip = async (sd2, of2, prefix = "") => {
-  const file2 = await walk(sd2, sd2, prefix);
-  const chun = [];
-  const cent = [];
+const zip = async (sour, outf, prefix = "") => {
+  const fls = await walk(sour, sour, prefix);
+  const chu2 = [];
+  const cen2 = [];
   let offs = 0;
 
-  for (const file of file2) {
+  for (const file of fls) {
     const data = await readFile(file.full);
-    const comp2 = deflateRawSync(data);
-    const nb3 = Buffer.from(file.name, "utf8");
-    const crc = c3(data);
+    const cmpr = deflateRawSync(data);
+    const nmbf = Buffer.from(file.name, "utf8");
+    const crc = crc3(data);
     const loca = Buffer.alloc(30);
     loca.writeUInt32LE(0x04034b50, 0);
     loca.writeUInt16LE(20, 4);
@@ -51,11 +51,11 @@ const zip = async (sd2, of2, prefix = "") => {
     loca.writeUInt16LE(0, 10);
     loca.writeUInt16LE(0, 12);
     loca.writeUInt32LE(crc, 14);
-    loca.writeUInt32LE(comp2.length, 18);
+    loca.writeUInt32LE(cmpr.length, 18);
     loca.writeUInt32LE(data.length, 22);
-    loca.writeUInt16LE(nb3.length, 26);
+    loca.writeUInt16LE(nmbf.length, 26);
     loca.writeUInt16LE(0, 28);
-    chun.push(loca, nb3, comp2);
+    chu2.push(loca, nmbf, cmpr);
 
     const cd = Buffer.alloc(46);
     cd.writeUInt32LE(0x02014b50, 0);
@@ -64,50 +64,50 @@ const zip = async (sd2, of2, prefix = "") => {
     cd.writeUInt16LE(0, 8);
     cd.writeUInt16LE(8, 10);
     cd.writeUInt32LE(crc, 16);
-    cd.writeUInt32LE(comp2.length, 20);
+    cd.writeUInt32LE(cmpr.length, 20);
     cd.writeUInt32LE(data.length, 24);
-    cd.writeUInt16LE(nb3.length, 28);
+    cd.writeUInt16LE(nmbf.length, 28);
     cd.writeUInt32LE(offs, 42);
-    cent.push(cd, nb3);
+    cen2.push(cd, nmbf);
 
-    offs += loca.length + nb3.length + comp2.length;
+    offs += loca.length + nmbf.length + cmpr.length;
   }
 
-  const cb2 = Buffer.concat(cent);
+  const cent = Buffer.concat(cen2);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(file2.length, 8);
-  end.writeUInt16LE(file2.length, 10);
-  end.writeUInt32LE(cb2.length, 12);
+  end.writeUInt16LE(fls.length, 8);
+  end.writeUInt16LE(fls.length, 10);
+  end.writeUInt32LE(cent.length, 12);
   end.writeUInt32LE(offs, 16);
 
-  await writeFile(of2, Buffer.concat([...chun, cb2, end]));
-  return file2.length;
+  await writeFile(outf, Buffer.concat([...chu2, cent, end]));
+  return fls.length;
 };
 
-const od3 = resolve(root, "dist");
-await mkdir(od3, { recursive: true });
+const outd = resolve(root, "dist");
+await mkdir(outd, { recursive: true });
 
 const bp = resolve(root, "packs/behavior_pack");
 const rp = resolve(root, "packs/resource_pack");
-const bo4 = resolve(od3, "swipecraft_bp.mcpack");
-const ro8 = resolve(od3, "swipecraft_rp.mcpack");
+const bpou = resolve(outd, "swipecraft_bp.mcpack");
+const rpou = resolve(outd, "swipecraft_rp.mcpack");
 
-const bc7 = await zip(bp, bo4);
-const rc8 = await zip(rp, ro8);
+const bpco = await zip(bp, bpou);
+const rpco = await zip(rp, rpou);
 
-const ao = resolve(od3, "swipecraft.mcaddon");
-const pr6 = resolve(od3, ".packs");
-await rm(pr6, { recursive: true, force: true });
-await mkdir(resolve(pr6, "swipecraft_behavior_pack"), { recursive: true });
-await mkdir(resolve(pr6, "swipecraft_resource_pack"), { recursive: true });
-await cp(bp, resolve(pr6, "swipecraft_behavior_pack"), { recursive: true });
-await cp(rp, resolve(pr6, "swipecraft_resource_pack"), { recursive: true });
-const ac2 = await zip(pr6, ao);
-await rm(pr6, { recursive: true, force: true });
+const ao = resolve(outd, "swipecraft.mcaddon");
+const pack = resolve(outd, ".packs");
+await rm(pack, { recursive: true, force: true });
+await mkdir(resolve(pack, "swipecraft_behavior_pack"), { recursive: true });
+await mkdir(resolve(pack, "swipecraft_resource_pack"), { recursive: true });
+await cp(bp, resolve(pack, "swipecraft_behavior_pack"), { recursive: true });
+await cp(rp, resolve(pack, "swipecraft_resource_pack"), { recursive: true });
+const addo = await zip(pack, ao);
+await rm(pack, { recursive: true, force: true });
 
-const bs3 = await stat(bo4);
-const rs6 = await stat(ro8);
-console.log(`[pack] ${bo4} (${bc7} files, ${bs3.size} bytes)`);
-const as2 = await stat(ao);
-console.log(`[pack] ${ao} (${ac2} files, ${as2.size} bytes)`);
+const bpst = await stat(bpou);
+const rpst = await stat(rpou);
+console.log(`[pack] ${bpou} (${bpco} files, ${bpst.size} bytes)`);
+const ddns = await stat(ao);
+console.log(`[pack] ${ao} (${addo} files, ${ddns.size} bytes)`);

@@ -1,61 +1,61 @@
 import { Player, world } from "@minecraft/server";
 import { t } from "../kernel/i18n";
 import { log } from "../kernel/logger";
-import { cwj, dpb, lwj, swj } from "../kernel/store";
-import { clam2, uniqueId } from "../kernel/util";
-import { audit, na } from "../security/audit";
-import { clan2, mk2 } from "./config";
-import { ab, bala, burn, ba, dta, getTunables, tba, wfa } from "./economy";
+import { cwj, dpb, lwj, saveWorldJson } from "../kernel/store";
+import { clmp, uniqueId } from "../kernel/util";
+import { audit, notifyAdmins } from "../security/audit";
+import { CLANS, mtk } from "./config";
+import { ab, bala, burn, burnAccount, dta, getTunables, tba, wfa } from "./economy";
 import "./messages";
-import type { cd7, cm2, cr5, cw2, ci2 } from "../types/domain";
+import type { clnd, clnm, cr2, clnw, clns } from "../types/domain";
 
-export interface cr3 {
+export interface clnr {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
-const nr3 = /^[0-9A-Za-zА-Яа-яЁё_\-]{3,20}$/;
-const tr9 = /^[0-9A-Za-zА-Яа-яЁё]{3,6}$/;
-const cl7 = 40;
-const dm2 = 86_400_000;
+const nmr = /^[0-9A-Za-zА-Яа-яЁё_\-]{3,20}$/;
+const tgr = /^[0-9A-Za-zА-Яа-яЁё]{3,6}$/;
+const cach = 40;
+const DAY_MS = 86_400_000;
 
-let index: ci2 = { clanIds: [], byPlayer: {}, names: {}, totalBytes: 0 };
-let id3 = false;
+let index: clns = { clanIds: [], byPlayer: {}, names: {}, totalBytes: 0 };
+let inde = false;
 
-const docs = new Map<string, cd7>();
-const dd2 = new Set<string>();
+const docs = new Map<string, clnd>();
+const dd = new Set<string>();
 
-const ko = (clanId: string): string => `${mk2.clanPrefix}${clanId}`;
+const ko = (clanId: string): string => `${mtk.clanPrefix}${clanId}`;
 
 const aio = (clanId: string): string => `clan:${clanId}`;
 
-const ci3 = (source: ci2): ci2 => JSON.parse(JSON.stringify(source)) as ci2;
+const clon = (source: clns): clns => JSON.parse(JSON.stringify(source)) as clns;
 
 const pi = (): void => {
-  const copy = ci3(index);
+  const copy = clon(index);
   const bytes = JSON.stringify(copy).length;
-  if (bytes > clan2.storage.indexBudgetBytes) {
-    na(`[clans] индекс кланов раздут (${bytes} байт): удали неактивные кланы`);
+  if (bytes > CLANS.storage.indexBudgetBytes) {
+    notifyAdmins(`[clans] индекс кланов раздут (${bytes} байт): удали неактивные кланы`);
     return;
   }
   index.totalBytes = bytes;
-  swj(mk2.clans, index);
-  id3 = false;
+  saveWorldJson(mtk.clans, index);
+  inde = false;
 };
 
-const nd = (raw: Partial<cd7>, clanId: string): cd7 => ({
+const nd = (raw: Partial<clnd>, clanId: string): clnd => ({
   id: clanId,
   name: typeof raw.name === "string" ? raw.name : clanId,
   tag: typeof raw.tag === "string" ? raw.tag : "???",
   createdAt: typeof raw.createdAt === "number" ? raw.createdAt : Date.now(),
   updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : Date.now(),
-  board: typeof raw.board === "string" ? raw.board.slice(0, clan2.boardChars) : "",
+  board: typeof raw.board === "string" ? raw.board.slice(0, CLANS.boardChars) : "",
   bank: 0,
   home: raw.home && typeof raw.home.x === "number" ? raw.home : undefined,
-  members: Array.isArray(raw.members) ? raw.members.filter((member): member is cm2 => !!member && typeof member.id === "string") : [],
+  members: Array.isArray(raw.members) ? raw.members.filter((member): member is clnm => !!member && typeof member.id === "string") : [],
   invites: Array.isArray(raw.invites) ? raw.invites.filter((row) => !!row && typeof row.id === "string") : [],
-  wars: Array.isArray(raw.wars) ? raw.wars.filter((row): row is cw2 => !!row && typeof row.clanId === "string") : [],
+  wars: Array.isArray(raw.wars) ? raw.wars.filter((row): row is clnw => !!row && typeof row.clanId === "string") : [],
   score: typeof raw.score === "number" ? raw.score : 0,
   wins: typeof raw.wins === "number" ? raw.wins : 0,
   losses: typeof raw.losses === "number" ? raw.losses : 0,
@@ -66,86 +66,86 @@ const nd = (raw: Partial<cd7>, clanId: string): cd7 => ({
   homeReadyAt: raw.homeReadyAt && typeof raw.homeReadyAt === "object" ? raw.homeReadyAt : {},
 });
 
-const bo2 = (eb: number): boolean => {
+const budgetOk = (eb: number): boolean => {
   const used = dpb();
   if (used < 0) return true;
-  return used + eb < clan2.storage.totalBudgetBytes;
+  return used + eb < CLANS.storage.totalBudgetBytes;
 };
 
-const sd4 = (doc: cd7): boolean => {
+const svdc = (doc: clnd): boolean => {
   doc.bank = ab(aio(doc.id));
   const bytes = JSON.stringify(doc).length;
-  if (bytes > clan2.storage.perClanBudgetBytes) {
-    log.error("clans", `${doc.name}: документ ${bytes} байт превышает лимит ${clan2.storage.perClanBudgetBytes}`);
+  if (bytes > CLANS.storage.perClanBudgetBytes) {
+    log.error("clans", `${doc.name}: документ ${bytes} байт превышает лимит ${CLANS.storage.perClanBudgetBytes}`);
     return false;
   }
-  if (!bo2(bytes + 128)) {
-    na(`[clans] глобальное хранилище dynamic properties переполнено: ${doc.name} не сохранён, данные в памяти`);
+  if (!budgetOk(bytes + 128)) {
+    notifyAdmins(`[clans] глобальное хранилище dynamic properties переполнено: ${doc.name} не сохранён, данные в памяти`);
     return false;
   }
-  swj(ko(doc.id), doc);
-  dd2.delete(doc.id);
+  saveWorldJson(ko(doc.id), doc);
+  dd.delete(doc.id);
   return true;
 };
 
-const ld5 = (clanId: string): cd7 | undefined => {
-  const cach = docs.get(clanId);
-  if (cach) return cach;
-  if (docs.size >= cl7) {
+const lddc = (clanId: string): clnd | undefined => {
+  const cchd = docs.get(clanId);
+  if (cchd) return cchd;
+  if (docs.size >= cach) {
     for (const id of docs.keys()) {
-      if (dd2.has(id)) continue;
+      if (dd.has(id)) continue;
       docs.delete(id);
       break;
     }
   }
-  const raw = lwj<Partial<cd7> | undefined>(ko(clanId), undefined);
+  const raw = lwj<Partial<clnd> | undefined>(ko(clanId), undefined);
   if (!raw) return undefined;
   const doc = nd(raw, clanId);
   docs.set(clanId, doc);
   return doc;
 };
 
-const td2 = (doc: cd7): void => {
+const touc = (doc: clnd): void => {
   doc.updatedAt = Date.now();
-  dd2.add(doc.id);
+  dd.add(doc.id);
 };
 
-const comm2 = (doc: cd7): boolean => {
-  const ok = sd4(doc);
-  if (id3) pi();
+const comm = (doc: clnd): boolean => {
+  const ok = svdc(doc);
+  if (inde) pi();
   return ok;
 };
 
-export const lc4 = (): number => {
-  const stor = lwj<ci2 | undefined>(mk2.clans, undefined);
-  if (stor && typeof stor === "object") {
+export const loadClans = (): number => {
+  const sto2 = lwj<clns | undefined>(mtk.clans, undefined);
+  if (sto2 && typeof sto2 === "object") {
     index = {
-      clanIds: Array.isArray(stor.clanIds) ? stor.clanIds.filter((id): id is string => typeof id === "string") : [],
-      byPlayer: stor.byPlayer && typeof stor.byPlayer === "object" ? stor.byPlayer : {},
-      names: stor.names && typeof stor.names === "object" ? stor.names : {},
-      totalBytes: typeof stor.totalBytes === "number" ? stor.totalBytes : 0,
+      clanIds: Array.isArray(sto2.clanIds) ? sto2.clanIds.filter((id): id is string => typeof id === "string") : [],
+      byPlayer: sto2.byPlayer && typeof sto2.byPlayer === "object" ? sto2.byPlayer : {},
+      names: sto2.names && typeof sto2.names === "object" ? sto2.names : {},
+      totalBytes: typeof sto2.totalBytes === "number" ? sto2.totalBytes : 0,
     };
   }
-  for (const clanId of index.clanIds) ld5(clanId);
+  for (const clanId of index.clanIds) lddc(clanId);
   return index.clanIds.length;
 };
 
 export const cio = (playerId: string): string | undefined => index.byPlayer[playerId];
 
-export const co8 = (playerId: string): cd7 | undefined => {
+export const clnf = (playerId: string): clnd | undefined => {
   const clanId = index.byPlayer[playerId];
-  return clanId ? ld5(clanId) : undefined;
+  return clanId ? lddc(clanId) : undefined;
 };
 
-export const mo2 = (doc: cd7, playerId: string): cm2 | undefined =>
+export const memb = (doc: clnd, playerId: string): clnm | undefined =>
   doc.members.find((member) => member.id === playerId);
 
-export const ro6 = (doc: cd7, playerId: string): cr5 | undefined => mo2(doc, playerId)?.role;
+export const rlf = (doc: clnd, playerId: string): cr2 | undefined => memb(doc, playerId)?.role;
 
-export const cd8 = (doc: cd7, playerId: string, action: string): boolean => {
-  const role = ro6(doc, playerId);
+export const cnd = (doc: clnd, playerId: string, action: string): boolean => {
+  const role = rlf(doc, playerId);
   if (!role) return false;
-  return clan2.rolePermissions[role].includes(action);
+  return CLANS.rolePermissions[role].includes(action);
 };
 
 const fbn = (name: string): Player | undefined => {
@@ -153,31 +153,31 @@ const fbn = (name: string): Player | undefined => {
   return world.getAllPlayers().find((player) => player.name.toLowerCase() === lowe);
 };
 
-const sm5 = (doc: cd7): void => {
+const sncm = (doc: clnd): void => {
   const now = Date.now();
-  let chan = false;
+  let changed = false;
   for (const member of doc.members) {
     const player = fbn(member.name);
     if (!player) continue;
     if (player.id !== member.id) continue;
     if (member.lastSeen + 300_000 < now) {
       member.lastSeen = now;
-      chan = true;
+      changed = true;
     }
   }
-  if (chan) td2(doc);
+  if (changed) touc(doc);
 };
 
-export const cs8 = (player: Player): string[] => {
-  const doc = co8(player.id);
+export const cs2 = (player: Player): string[] => {
+  const doc = clnf(player.id);
   if (!doc) {
-    const invites = if2(player);
+    const invites = nvts(player);
     const lines = [t(player, "clan.none")];
     if (invites.length > 0) lines.push(...invites);
     return lines;
   }
-  sm5(doc);
-  const member = mo2(doc, player.id);
+  sncm(doc);
+  const member = memb(doc, player.id);
   const bank = ab(aio(doc.id));
   const lines = [t(player, "clan.status.header", { name: doc.name, tag: doc.tag, members: doc.members.length, max: getTunables().clanMaxMembers })];
   lines.push(t(player, "clan.status.role", { role: member?.role ?? "—" }));
@@ -187,14 +187,14 @@ export const cs8 = (player: Player): string[] => {
     doc.home
       ? t(player, "clan.status.home", {
           coords: `${Math.round(doc.home.x)} ${Math.round(doc.home.y)} ${Math.round(doc.home.z)} (${doc.home.dimensionId})`,
-          cost: clan2.homeTeleportCost,
-          cooldown: Math.round(clan2.homeCooldownMs / 60000),
+          cost: CLANS.homeTeleportCost,
+          cooldown: Math.round(CLANS.homeCooldownMs / 60000),
         })
       : t(player, "clan.status.homeNone"),
   );
   if (doc.board.length > 0) lines.push(t(player, "clan.status.board", { text: doc.board }));
   for (const war of doc.wars) {
-    const enemy = ld5(war.clanId);
+    const enemy = lddc(war.clanId);
     lines.push(
       t(player, "clan.status.war", {
         enemy: enemy?.name ?? war.clanId,
@@ -209,7 +209,7 @@ export const cs8 = (player: Player): string[] => {
 };
 
 export const cm = (player: Player): string[] => {
-  const doc = co8(player.id);
+  const doc = clnf(player.id);
   if (!doc) return [];
   return doc.members
     .slice()
@@ -224,17 +224,17 @@ export const cm = (player: Player): string[] => {
     );
 };
 
-export const cc9 = (player: Player, name: string, tag: string, fee: number): cr3 => {
-  const cn2 = name.trim();
-  const ct3 = tag.trim().toUpperCase();
-  if (!nr3.test(cn2)) return { ok: false, key: "clan.name.invalid" };
-  if (!tr9.test(ct3)) return { ok: false, key: "clan.tag.invalid" };
+export const crtc = (player: Player, name: string, tag: string, fee: number): clnr => {
+  const clnn = name.trim();
+  const clnt = tag.trim().toUpperCase();
+  if (!nmr.test(clnn)) return { ok: false, key: "clan.name.invalid" };
+  if (!tgr.test(clnt)) return { ok: false, key: "clan.tag.invalid" };
   if (index.byPlayer[player.id]) return { ok: false, key: "clan.already" };
-  if (Object.values(index.names).includes(cn2)) return { ok: false, key: "clan.name.taken" };
-  if (index.clanIds.length >= clan2.storage.maxClans) return { ok: false, key: "clan.limit" };
-  const proj = JSON.stringify({ ...index, clanIds: [...index.clanIds, "x"] }).length + clan2.storage.perClanBudgetBytes;
-  if (!bo2(proj)) {
-    na("[clans] создание клана заблокировано: хранилище dynamic properties близко к лимиту");
+  if (Object.values(index.names).includes(clnn)) return { ok: false, key: "clan.name.taken" };
+  if (index.clanIds.length >= CLANS.storage.maxClans) return { ok: false, key: "clan.limit" };
+  const proj = JSON.stringify({ ...index, clanIds: [...index.clanIds, "x"] }).length + CLANS.storage.perClanBudgetBytes;
+  if (!budgetOk(proj)) {
+    notifyAdmins("[clans] создание клана заблокировано: хранилище dynamic properties близко к лимиту");
     return { ok: false, key: "clan.storage" };
   }
   const clanId = uniqueId("c");
@@ -242,42 +242,42 @@ export const cc9 = (player: Player, name: string, tag: string, fee: number): cr3
     const burned = burn(player, fee, "clan create");
     if (!burned.ok) return { ok: false, key: burned.key, params: burned.params };
   }
-  const doc: cd7 = nd(
+  const doc: clnd = nd(
     {
       id: clanId,
-      name: cn2,
-      tag: ct3,
+      name: clnn,
+      tag: clnt,
       members: [{ id: player.id, name: player.name, role: "leader", joinedAt: Date.now(), lastSeen: Date.now(), kills: 0, points: 0 }],
     },
     clanId,
   );
-  if (!sd4(doc)) {
-    if (fee > 0) dta(player, aio(clanId), cn2, fee);
+  if (!svdc(doc)) {
+    if (fee > 0) dta(player, aio(clanId), clnn, fee);
     return { ok: false, key: "clan.storage" };
   }
   docs.set(clanId, doc);
   index.clanIds.push(clanId);
   index.byPlayer[player.id] = clanId;
-  index.names[clanId] = cn2;
-  id3 = true;
+  index.names[clanId] = clnn;
+  inde = true;
   pi();
-  audit("clans", "create", player.name, `${cn2} [${ct3}] ${fee}`);
-  return { ok: true, key: "clan.created", params: { name: cn2, tag: ct3, fee } };
+  audit("clans", "create", player.name, `${clnn} [${clnt}] ${fee}`);
+  return { ok: true, key: "clan.created", params: { name: clnn, tag: clnt, fee } };
 };
 
-export const ip2 = (player: Player, targetName: string): cr3 => {
-  const doc = co8(player.id);
+export const invi = (player: Player, targetName: string): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "invite")) return { ok: false, key: "clan.perm" };
+  if (!cnd(doc, player.id, "invite")) return { ok: false, key: "clan.perm" };
   const target = fbn(targetName);
   if (!target) return { ok: false, key: "clan.offline" };
   if (index.byPlayer[target.id]) return { ok: false, key: "clan.targetBusy" };
   if (doc.members.length >= getTunables().clanMaxMembers) return { ok: false, key: "clan.full", params: { max: getTunables().clanMaxMembers } };
   if (doc.invites.some((row) => row.id === target.id)) return { ok: false, key: "clan.invited" };
-  doc.invites = doc.invites.filter((row) => Date.now() - row.at < clan2.inviteTtlMs).slice(-clan2.maxInvites);
+  doc.invites = doc.invites.filter((row) => Date.now() - row.at < CLANS.inviteTtlMs).slice(-CLANS.maxInvites);
   doc.invites.push({ id: target.id, name: target.name, at: Date.now(), by: player.name });
-  td2(doc);
-  comm2(doc);
+  touc(doc);
+  comm(doc);
   audit("clans", "invite", `${player.name}->${target.name}`, doc.name);
   try {
     target.sendMessage(t(target, "clan.invite.notify", { by: player.name, name: doc.name, tag: doc.tag }));
@@ -287,26 +287,26 @@ export const ip2 = (player: Player, targetName: string): cr3 => {
   return { ok: true, key: "clan.inviteSent", params: { name: target.name } };
 };
 
-export const jc = (player: Player): cr3 => {
+export const jc = (player: Player): clnr => {
   if (index.byPlayer[player.id]) return { ok: false, key: "clan.already" };
   for (const clanId of index.clanIds) {
-    const doc = ld5(clanId);
+    const doc = lddc(clanId);
     if (!doc) continue;
-    const invi2 = doc.invites.find((row) => row.id === player.id);
-    if (!invi2) continue;
-    if (Date.now() - invi2.at > clan2.inviteTtlMs) {
+    const nvt = doc.invites.find((row) => row.id === player.id);
+    if (!nvt) continue;
+    if (Date.now() - nvt.at > CLANS.inviteTtlMs) {
       doc.invites = doc.invites.filter((row) => row.id !== player.id);
-      td2(doc);
-      comm2(doc);
+      touc(doc);
+      comm(doc);
       continue;
     }
     if (doc.members.length >= getTunables().clanMaxMembers) return { ok: false, key: "clan.full", params: { max: getTunables().clanMaxMembers } };
     doc.members.push({ id: player.id, name: player.name, role: "member", joinedAt: Date.now(), lastSeen: Date.now(), kills: 0, points: 0 });
     doc.invites = doc.invites.filter((row) => row.id !== player.id);
     index.byPlayer[player.id] = doc.id;
-    id3 = true;
-    td2(doc);
-    comm2(doc);
+    inde = true;
+    touc(doc);
+    comm(doc);
     pi();
     nc(doc, "clan.notify.joined", { name: player.name });
     audit("clans", "join", player.name, doc.name);
@@ -315,20 +315,20 @@ export const jc = (player: Player): cr3 => {
   return { ok: false, key: "clan.noInvite" };
 };
 
-export const lc2 = (player: Player): cr3 => {
-  const doc = co8(player.id);
+export const lc = (player: Player): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  const member = mo2(doc, player.id);
+  const member = memb(doc, player.id);
   if (!member) return { ok: false, key: "clan.none" };
   if (member.role === "leader") {
     const succ = doc.members.find((row) => row.role === "officer") ?? doc.members.find((row) => row.id !== player.id);
-    if (!succ) return dc3(player, false);
+    if (!succ) return disb(player, false);
     succ.role = "leader";
     doc.members = doc.members.filter((row) => row.id !== player.id);
     delete index.byPlayer[player.id];
-    id3 = true;
-    td2(doc);
-    comm2(doc);
+    inde = true;
+    touc(doc);
+    comm(doc);
     pi();
     nc(doc, "clan.notify.left", { name: player.name });
     audit("clans", "leave", player.name, `${doc.name} (лидер → ${succ.name})`);
@@ -336,89 +336,89 @@ export const lc2 = (player: Player): cr3 => {
   }
   doc.members = doc.members.filter((row) => row.id !== player.id);
   delete index.byPlayer[player.id];
-  id3 = true;
-  td2(doc);
-  comm2(doc);
+  inde = true;
+  touc(doc);
+  comm(doc);
   pi();
   nc(doc, "clan.notify.left", { name: player.name });
   audit("clans", "leave", player.name, doc.name);
   return { ok: true, key: "clan.left", params: { name: doc.name } };
 };
 
-export const km = (player: Player, targetName: string): cr3 => {
-  const doc = co8(player.id);
+export const km = (player: Player, targetName: string): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "kick")) return { ok: false, key: "clan.perm" };
+  if (!cnd(doc, player.id, "kick")) return { ok: false, key: "clan.perm" };
   const target = doc.members.find((row) => row.name.toLowerCase() === targetName.trim().toLowerCase());
   if (!target) return { ok: false, key: "clan.noTarget" };
   if (target.id === player.id) return { ok: false, key: "clan.selfKick" };
   if (target.role === "leader") return { ok: false, key: "clan.kickLeader" };
-  const ar6 = ro6(doc, player.id);
-  if (ar6 === "officer" && target.role === "officer") return { ok: false, key: "clan.perm" };
+  const acto = rlf(doc, player.id);
+  if (acto === "officer" && target.role === "officer") return { ok: false, key: "clan.perm" };
   doc.members = doc.members.filter((row) => row.id !== target.id);
   delete index.byPlayer[target.id];
-  id3 = true;
-  td2(doc);
-  comm2(doc);
+  inde = true;
+  touc(doc);
+  comm(doc);
   pi();
   nc(doc, "clan.notify.kicked", { name: target.name });
   audit("clans", "kick", `${player.name}->${target.name}`, doc.name);
   return { ok: true, key: "clan.kicked", params: { name: target.name } };
 };
 
-export const sr9 = (player: Player, targetName: string, role: cr5): cr3 => {
-  const doc = co8(player.id);
+export const setr = (player: Player, targetName: string, role: cr2): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (ro6(doc, player.id) !== "leader") return { ok: false, key: "clan.needLeader" };
+  if (rlf(doc, player.id) !== "leader") return { ok: false, key: "clan.needLeader" };
   const target = doc.members.find((row) => row.name.toLowerCase() === targetName.trim().toLowerCase());
   if (!target) return { ok: false, key: "clan.noTarget" };
   if (target.role === "leader") return { ok: false, key: "clan.leadImmune" };
   if (role === "leader") {
     target.role = "leader";
-    const old = mo2(doc, player.id);
+    const old = memb(doc, player.id);
     if (old) old.role = "officer";
   } else {
     target.role = role;
   }
-  td2(doc);
-  comm2(doc);
+  touc(doc);
+  comm(doc);
   nc(doc, "clan.notify.role", { name: target.name, role: target.role });
   audit("clans", "role", `${player.name}->${target.name}`, `${doc.name} ${target.role}`);
   return { ok: true, key: "clan.roleSet", params: { name: target.name, role: target.role } };
 };
 
-export const sb6 = (player: Player, text: string): cr3 => {
-  const doc = co8(player.id);
+export const stbr = (player: Player, text: string): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "board")) return { ok: false, key: "clan.perm" };
-  const clea2 = text.replace(/[\n\r]/g, " ").trim().slice(0, clan2.boardChars);
-  doc.board = clea2;
-  td2(doc);
-  if (!comm2(doc)) return { ok: false, key: "clan.storage" };
+  if (!cnd(doc, player.id, "board")) return { ok: false, key: "clan.perm" };
+  const cln = text.replace(/[\n\r]/g, " ").trim().slice(0, CLANS.boardChars);
+  doc.board = cln;
+  touc(doc);
+  if (!comm(doc)) return { ok: false, key: "clan.storage" };
   nc(doc, "clan.notify.board", { name: player.name });
   audit("clans", "board", player.name, doc.name);
-  return { ok: true, key: "clan.boardSet", params: { chars: clea2.length } };
+  return { ok: true, key: "clan.boardSet", params: { chars: cln.length } };
 };
 
-export const sh3 = (player: Player, cost: number): cr3 => {
-  const doc = co8(player.id);
+export const setHome = (player: Player, cost: number): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "home")) return { ok: false, key: "clan.perm" };
-      const prev = doc.home;
+  if (!cnd(doc, player.id, "home")) return { ok: false, key: "clan.perm" };
+      const previous = doc.home;
   doc.home = { x: player.location.x, y: player.location.y, z: player.location.z, dimensionId: player.dimension.id };
-  td2(doc);
-  if (!comm2(doc)) {
-    doc.home = prev;
-    td2(doc);
-    comm2(doc);
+  touc(doc);
+  if (!comm(doc)) {
+    doc.home = previous;
+    touc(doc);
+    comm(doc);
     return { ok: false, key: "clan.storage" };
   }
   if (cost > 0) {
     const burned = burn(player, cost, "clan home");
     if (!burned.ok) {
-      doc.home = prev;
-      td2(doc);
-      comm2(doc);
+      doc.home = previous;
+      touc(doc);
+      comm(doc);
       return { ok: false, key: burned.key, params: burned.params };
     }
   }
@@ -427,13 +427,13 @@ export const sh3 = (player: Player, cost: number): cr3 => {
   return { ok: true, key: "clan.homeSet", params: { cost } };
 };
 
-export const th = (player: Player, cost: number): cr3 => {
-  const doc = co8(player.id);
+export const teleportHome = (player: Player, cost: number): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
   if (!doc.home) return { ok: false, key: "clan.noHome" };
   const now = Date.now();
-  const ra3 = doc.homeReadyAt[player.id] ?? 0;
-  if (ra3 > now) return { ok: false, key: "clan.homeCooldown", params: { seconds: Math.ceil((ra3 - now) / 1000) } };
+  const read = doc.homeReadyAt[player.id] ?? 0;
+  if (read > now) return { ok: false, key: "clan.homeCooldown", params: { seconds: Math.ceil((read - now) / 1000) } };
   if (cost > 0 && bala(player) < cost) {
     return { ok: false, key: "eco.balance.low", params: { need: cost, have: bala(player) } };
   }
@@ -446,57 +446,57 @@ export const th = (player: Player, cost: number): cr3 => {
             log.warn("clans", `телепорт домой: ${String(error)}`);
     return { ok: false, key: "clan.homeFail" };
   }
-  doc.homeReadyAt[player.id] = now + clan2.homeCooldownMs;
-  td2(doc);
-  comm2(doc);
-  let char2 = 0;
+  doc.homeReadyAt[player.id] = now + CLANS.homeCooldownMs;
+  touc(doc);
+  comm(doc);
+  let charged = 0;
   if (cost > 0) {
     const burned = burn(player, cost, "clan home tp");
-    if (burned.ok) char2 = cost;
+    if (burned.ok) charged = cost;
   }
-  return { ok: true, key: "clan.homeTp", params: { cost: char2 } };
+  return { ok: true, key: "clan.homeTp", params: { cost: charged } };
 };
 
-export const db2 = (player: Player, amount: number): cr3 => {
-  const doc = co8(player.id);
+export const depo = (player: Player, amount: number): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
   if (amount <= 0) return { ok: false, key: "clan.amount" };
   const result = dta(player, aio(doc.id), doc.name, amount);
-  td2(doc);
-  comm2(doc);
+  touc(doc);
+  comm(doc);
   audit("clans", "bank-in", player.name, `${doc.name} ${Math.floor(amount)}`);
   return { ok: result.ok, key: result.ok ? "clan.deposited" : result.key, params: result.params };
 };
 
-export const wb2 = (player: Player, amount: number): cr3 => {
-  const doc = co8(player.id);
+export const wthd = (player: Player, amount: number): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "bank")) return { ok: false, key: "clan.perm" };
-  const clea2 = Math.floor(amount);
-  if (clea2 <= 0) return { ok: false, key: "clan.amount" };
-  const day = Math.floor(Date.now() / dm2);
+  if (!cnd(doc, player.id, "bank")) return { ok: false, key: "clan.perm" };
+  const cln = Math.floor(amount);
+  if (cln <= 0) return { ok: false, key: "clan.amount" };
+  const day = Math.floor(Date.now() / DAY_MS);
   if (doc.bankDay !== day) {
     doc.bankDay = day;
     doc.bankWithdrawn = 0;
   }
-  if (doc.bankWithdrawn + clea2 > clan2.withdrawMaxPerDay) {
-    return { ok: false, key: "clan.withdrawCap", params: { left: Math.max(0, clan2.withdrawMaxPerDay - doc.bankWithdrawn) } };
+  if (doc.bankWithdrawn + cln > CLANS.withdrawMaxPerDay) {
+    return { ok: false, key: "clan.withdrawCap", params: { left: Math.max(0, CLANS.withdrawMaxPerDay - doc.bankWithdrawn) } };
   }
-  const result = wfa(player, aio(doc.id), clea2);
+  const result = wfa(player, aio(doc.id), cln);
   if (!result.ok) return { ok: false, key: result.key, params: result.params };
-  doc.bankWithdrawn += clea2;
-  td2(doc);
-  comm2(doc);
-  audit("clans", "bank-out", player.name, `${doc.name} ${clea2}`);
-  return { ok: true, key: "clan.withdrawn", params: { amount: clea2 } };
+  doc.bankWithdrawn += cln;
+  touc(doc);
+  comm(doc);
+  audit("clans", "bank-out", player.name, `${doc.name} ${cln}`);
+  return { ok: true, key: "clan.withdrawn", params: { amount: cln } };
 };
 
-const ei4 = (left: string, righ: string): string => `war:${[left, righ].sort().join("+")}`;
+const escr = (left: string, righ: string): string => `war:${[left, righ].sort().join("+")}`;
 
 export const wi = (): { id: string; name: string; members: number; bank: number; score: number; wars: number }[] =>
   index.clanIds
-    .map((id) => ld5(id))
-    .filter((doc): doc is cd7 => !!doc)
+    .map((id) => lddc(id))
+    .filter((doc): doc is clnd => !!doc)
     .map((doc) => ({
       id: doc.id,
       name: doc.name,
@@ -506,177 +506,177 @@ export const wi = (): { id: string; name: string; members: number; bank: number;
       wars: doc.wars.filter((war) => war.endsAt > Date.now()).length,
     }));
 
-export const dw = (player: Player, en3: string, stake: number): cr3 => {
-  const doc = co8(player.id);
+export const dw = (player: Player, nmnm: string, stake: number): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "war")) return { ok: false, key: "clan.perm" };
-  const enemy = wi().find((row) => row.name.toLowerCase() === en3.trim().toLowerCase());
+  if (!cnd(doc, player.id, "war")) return { ok: false, key: "clan.perm" };
+  const enemy = wi().find((row) => row.name.toLowerCase() === nmnm.trim().toLowerCase());
   if (!enemy) return { ok: false, key: "clan.enemyNotFound" };
   if (enemy.id === doc.id) return { ok: false, key: "clan.enemySelf" };
-  const ed = ld5(enemy.id);
+  const ed = lddc(enemy.id);
   if (!ed) return { ok: false, key: "clan.enemyNotFound" };
-  if (doc.members.length < clan2.war.minMembers || ed.members.length < clan2.war.minMembers) {
-    return { ok: false, key: "clan.enemySmall", params: { min: clan2.war.minMembers } };
+  if (doc.members.length < CLANS.war.minMembers || ed.members.length < CLANS.war.minMembers) {
+    return { ok: false, key: "clan.enemySmall", params: { min: CLANS.war.minMembers } };
   }
   if (doc.cooldownAt > Date.now()) return { ok: false, key: "clan.warCooldown", params: { hours: Math.ceil((doc.cooldownAt - Date.now()) / 3_600_000) } };
   if (doc.wars.some((war) => war.clanId === enemy.id && war.endsAt > Date.now())) return { ok: false, key: "clan.warActive" };
-  const clea2 = Math.floor(stake);
-  if (clea2 < clan2.war.stakeMin || clea2 > clan2.war.stakeMax) {
-    return { ok: false, key: "clan.stakeRange", params: { min: clan2.war.stakeMin, max: clan2.war.stakeMax } };
+  const cln = Math.floor(stake);
+  if (cln < CLANS.war.stakeMin || cln > CLANS.war.stakeMax) {
+    return { ok: false, key: "clan.stakeRange", params: { min: CLANS.war.stakeMin, max: CLANS.war.stakeMax } };
   }
-  const fee = Math.max(1, Math.round((clea2 * clan2.war.feePercent) / 100));
-  if (ab(aio(doc.id)) < clea2 + fee) {
-    return { ok: false, key: "clan.stakeLow", params: { need: clea2 + fee, have: ab(aio(doc.id)) } };
+  const fee = Math.max(1, Math.round((cln * CLANS.war.feePercent) / 100));
+  if (ab(aio(doc.id)) < cln + fee) {
+    return { ok: false, key: "clan.stakeLow", params: { need: cln + fee, have: ab(aio(doc.id)) } };
   }
-  ba(aio(doc.id), fee, `war fee ${doc.name}`);
-  if (!tba(aio(doc.id), ei4(doc.id, enemy.id), clea2, 0)) {
-    return { ok: false, key: "clan.stakeLow", params: { need: clea2, have: ab(aio(doc.id)) } };
+  burnAccount(aio(doc.id), fee, `war fee ${doc.name}`);
+  if (!tba(aio(doc.id), escr(doc.id, enemy.id), cln, 0)) {
+    return { ok: false, key: "clan.stakeLow", params: { need: cln, have: ab(aio(doc.id)) } };
   }
-  const war: cw2 = {
+  const war: clnw = {
     clanId: enemy.id,
     startedAt: Date.now(),
-    endsAt: Date.now() + clan2.war.durationMs,
+    endsAt: Date.now() + CLANS.war.durationMs,
     mine: 0,
     theirs: 0,
-    stake: clea2,
+    stake: cln,
     matched: false,
     attack: true,
     settled: false,
   };
   doc.wars.push(war);
   ed.wars.push({ ...war, clanId: doc.id, mine: 0, theirs: 0, attack: false });
-  td2(doc);
-  td2(ed);
-  comm2(doc);
-  comm2(ed);
-  nc(ed, "clan.notify.warDeclare", { enemy: doc.name, stake: clea2 });
+  touc(doc);
+  touc(ed);
+  comm(doc);
+  comm(ed);
+  nc(ed, "clan.notify.warDeclare", { enemy: doc.name, stake: cln });
   nc(doc, "clan.notify.warAccepted", { enemy: ed.name });
-  audit("clans", "war-declare", `${doc.name}->${ed.name}`, `stake ${clea2}, fee ${fee}`);
-  return { ok: true, key: "clan.warDeclared", params: { enemy: ed.name, stake: clea2, fee } };
+  audit("clans", "war-declare", `${doc.name}->${ed.name}`, `stake ${cln}, fee ${fee}`);
+  return { ok: true, key: "clan.warDeclared", params: { enemy: ed.name, stake: cln, fee } };
 };
 
-export const aw = (player: Player, en3: string): cr3 => {
-  const doc = co8(player.id);
+export const aw = (player: Player, nmnm: string): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  if (!cd8(doc, player.id, "war")) return { ok: false, key: "clan.perm" };
+  if (!cnd(doc, player.id, "war")) return { ok: false, key: "clan.perm" };
   const war = doc.wars.find((row) => {
-    const othe = ld5(row.clanId);
-    return !row.matched && row.endsAt > Date.now() && (othe?.name.toLowerCase() === en3.trim().toLowerCase() || row.clanId === en3.trim());
+    const othe = lddc(row.clanId);
+    return !row.matched && row.endsAt > Date.now() && (othe?.name.toLowerCase() === nmnm.trim().toLowerCase() || row.clanId === nmnm.trim());
   });
   if (!war) return { ok: false, key: "clan.warNotFound" };
   const stake = war.stake;
   if (ab(aio(doc.id)) < stake) return { ok: false, key: "clan.stakeLow", params: { need: stake, have: ab(aio(doc.id)) } };
-  if (!tba(aio(doc.id), ei4(doc.id, war.clanId), stake, 0)) return { ok: false, key: "clan.stakeLow", params: { need: stake, have: 0 } };
+  if (!tba(aio(doc.id), escr(doc.id, war.clanId), stake, 0)) return { ok: false, key: "clan.stakeLow", params: { need: stake, have: 0 } };
   war.matched = true;
-  const enemy = ld5(war.clanId);
+  const enemy = lddc(war.clanId);
   if (enemy) {
     const mirr = enemy.wars.find((row) => row.clanId === doc.id);
     if (mirr) mirr.matched = true;
-    td2(enemy);
-    comm2(enemy);
+    touc(enemy);
+    comm(enemy);
     nc(enemy, `«${doc.name}» принял вызов, эскроу удвоен`);
   }
-  td2(doc);
-  comm2(doc);
+  touc(doc);
+  comm(doc);
   audit("clans", "war-accept", `${doc.name}<->${enemy?.name ?? war.clanId}`, `stake ${stake}`);
   return { ok: true, key: "clan.warAccepted", params: { stake } };
 };
 
 export const onPvpKill = (killer: Player, victim: Player): void => {
-  const kd = co8(killer.id);
+  const kd = clnf(killer.id);
   if (!kd) return;
-  const vd = co8(victim.id);
-  const member = mo2(kd, killer.id);
+  const vd = clnf(victim.id);
+  const member = memb(kd, killer.id);
   if (member) {
     member.kills += 1;
-    td2(kd);
+    touc(kd);
   }
   if (!vd || vd.id === kd.id) {
     if (member) member.points += 1;
-    comm2(kd);
+    comm(kd);
     return;
   }
   const war = kd.wars.find((row) => row.clanId === vd.id && row.endsAt > Date.now());
   if (!war) {
-    comm2(kd);
+    comm(kd);
     return;
   }
-  war.mine += clan2.war.pointPerKill;
-  if (member) member.points += clan2.war.pointPerKill;
+  war.mine += CLANS.war.pointPerKill;
+  if (member) member.points += CLANS.war.pointPerKill;
   const mirr = vd.wars.find((row) => row.clanId === kd.id);
   if (mirr) {
-    mirr.theirs += clan2.war.pointPerKill;
-    td2(vd);
-    comm2(vd);
+    mirr.theirs += CLANS.war.pointPerKill;
+    touc(vd);
+    comm(vd);
   }
-  td2(kd);
-  comm2(kd);
-  nc(kd, "clan.notify.warPoint", { name: killer.name, points: clan2.war.pointPerKill, mine: war.mine, theirs: war.theirs });
+  touc(kd);
+  comm(kd);
+  nc(kd, "clan.notify.warPoint", { name: killer.name, points: CLANS.war.pointPerKill, mine: war.mine, theirs: war.theirs });
 };
 
 export const sw = (): number => {
   const now = Date.now();
   let settled = 0;
   for (const clanId of [...index.clanIds]) {
-    const doc = ld5(clanId);
+    const doc = lddc(clanId);
     if (!doc) continue;
-    const fini = doc.wars.filter((row) => row.endsAt <= now);
-    if (fini.length === 0) continue;
-    for (const war of fini) {
-      const enemy = ld5(war.clanId);
-      const escr = ei4(doc.id, war.clanId);
-      const pool = ab(escr);
+    const fnsh = doc.wars.filter((row) => row.endsAt <= now);
+    if (fnsh.length === 0) continue;
+    for (const war of fnsh) {
+      const enemy = lddc(war.clanId);
+      const scrw = escr(doc.id, war.clanId);
+      const pool = ab(scrw);
       const mw = war.mine > war.theirs;
       const draw = war.mine === war.theirs;
       if (pool > 0) {
         if (draw) {
-          tba(escr, aio(doc.id), war.stake, 0);
+          tba(scrw, aio(doc.id), war.stake, 0);
         } else if (mw) {
-          tba(escr, aio(doc.id), pool, 0);
+          tba(scrw, aio(doc.id), pool, 0);
         } else if (war.matched && enemy) {
-          tba(escr, aio(enemy.id), pool, 0);
+          tba(scrw, aio(enemy.id), pool, 0);
         } else {
-          ba(escr, pool, "war forfeit");
+          burnAccount(scrw, pool, "war forfeit");
         }
       }
       if (!war.settled) {
         if (mw) {
-          doc.score += clan2.war.pointBonusForWin;
+          doc.score += CLANS.war.pointBonusForWin;
           doc.wins += 1;
           if (enemy) enemy.losses += 1;
         } else if (!draw) {
           doc.losses += 1;
           if (enemy) {
-            enemy.score += clan2.war.pointBonusForWin;
+            enemy.score += CLANS.war.pointBonusForWin;
             enemy.wins += 1;
           }
         }
-        doc.cooldownAt = now + clan2.war.cooldownMs;
+        doc.cooldownAt = now + CLANS.war.cooldownMs;
         if (enemy) {
-          enemy.cooldownAt = Math.max(enemy.cooldownAt, now + clan2.war.cooldownMs);
-          td2(enemy);
-          comm2(enemy);
+          enemy.cooldownAt = Math.max(enemy.cooldownAt, now + CLANS.war.cooldownMs);
+          touc(enemy);
+          comm(enemy);
         }
         audit("clans", "war-settle", `${doc.name}<->${enemy?.name ?? war.clanId}`, `${war.mine}:${war.theirs}, эскроу ${pool}`);
       }
       settled += 1;
     }
     doc.wars = doc.wars.filter((row) => row.endsAt > now);
-    td2(doc);
-    comm2(doc);
+    touc(doc);
+    comm(doc);
   }
   return settled;
 };
 
-export const pc4 = (): number => {
-  const cuto = Date.now() - clan2.inactivityDays * dm2;
-  const wc = Date.now() - (clan2.inactivityDays - 3) * dm2;
-  let remo = 0;
+export const prun = (): number => {
+  const cuto = Date.now() - CLANS.inactivityDays * DAY_MS;
+  const wc = Date.now() - (CLANS.inactivityDays - 3) * DAY_MS;
+  let rmvd = 0;
   for (const clanId of [...index.clanIds]) {
-    const doc = ld5(clanId);
+    const doc = lddc(clanId);
     if (!doc) {
       index.clanIds = index.clanIds.filter((row) => row !== clanId);
-      id3 = true;
+      inde = true;
       continue;
     }
     const last = doc.members.reduce((max, member) => Math.max(max, member.lastSeen), doc.createdAt);
@@ -685,52 +685,52 @@ export const pc4 = (): number => {
     if (last > cuto) {
       if (doc.warnedAt === 0) {
         doc.warnedAt = Date.now();
-        td2(doc);
-        comm2(doc);
-        na(`[clans] «${doc.name}» неактивен ${clan2.inactivityDays - 3} дней — удаление через 3 дня`);
+        touc(doc);
+        comm(doc);
+        notifyAdmins(`[clans] «${doc.name}» неактивен ${CLANS.inactivityDays - 3} дней — удаление через 3 дня`);
         nc(doc, "clan.notify.prune");
       }
       continue;
     }
-    remo += 1;
-    na(`[clans] «${doc.name}» удалён за неактивность, казна ${ab(aio(doc.id))} сожжена`);
-    dd(doc, "auto-prune");
+    rmvd += 1;
+    notifyAdmins(`[clans] «${doc.name}» удалён за неактивность, казна ${ab(aio(doc.id))} сожжена`);
+    destroyDoc(doc, "auto-prune");
   }
-  if (id3) pi();
-  return remo;
+  if (inde) pi();
+  return rmvd;
 };
 
-const dd = (doc: cd7, reason: string): void => {
+const destroyDoc = (doc: clnd, reason: string): void => {
   for (const member of doc.members) delete index.byPlayer[member.id];
-  for (const invi2 of doc.invites) delete index.byPlayer[invi2.id];
+  for (const nvt of doc.invites) delete index.byPlayer[nvt.id];
   index.clanIds = index.clanIds.filter((row) => row !== doc.id);
   delete index.names[doc.id];
-  id3 = true;
+  inde = true;
   docs.delete(doc.id);
-  dd2.delete(doc.id);
+  dd.delete(doc.id);
   cwj(ko(doc.id));
   const bank = ab(aio(doc.id));
-  if (bank > 0) ba(aio(doc.id), bank, `clan disbanded (${reason})`);
+  if (bank > 0) burnAccount(aio(doc.id), bank, `clan disbanded (${reason})`);
   audit("clans", "disband", doc.name, reason);
 };
 
-export const dc3 = (player: Player, al: boolean): cr3 => {
-  const doc = co8(player.id);
+export const disb = (player: Player, al: boolean): clnr => {
+  const doc = clnf(player.id);
   if (!doc) return { ok: false, key: "clan.none" };
-  const role = ro6(doc, player.id);
+  const role = rlf(doc, player.id);
   if (role !== "leader" && !al) return { ok: false, key: "clan.needLeader" };
   const name = doc.name;
-  dd(doc, `роспуск от ${player.name}`);
+  destroyDoc(doc, `роспуск от ${player.name}`);
   pi();
   return { ok: true, key: "clan.disbanded", params: { name } };
 };
 
-export const fd3 = (actor: string, clanId: string): cr3 => {
-  const doc = ld5(clanId);
+export const forc = (actor: string, clanId: string): clnr => {
+  const doc = lddc(clanId);
   if (!doc) return { ok: false, key: "clan.noClan" };
   const name = doc.name;
   const members = [...doc.members];
-  dd(doc, `админ ${actor}`);
+  destroyDoc(doc, `админ ${actor}`);
   pi();
   for (const member of members) {
     const player = fbn(member.name);
@@ -744,62 +744,62 @@ export const fd3 = (actor: string, clanId: string): cr3 => {
   return { ok: true, key: "clan.disbanded", params: { name } };
 };
 
-export const cl = (view2: Player, limit: number): string[] => {
-  const rows = wi().sort((left, righ) => righ.score - left.score || righ.members - left.members).slice(0, clam2(limit, 1, 25));
-  if (rows.length === 0) return [t(view2, "clan.leader.empty")];
+export const cl = (vwr: Player, limit: number): string[] => {
+  const rows = wi().sort((left, righ) => righ.score - left.score || righ.members - left.members).slice(0, clmp(limit, 1, 25));
+  if (rows.length === 0) return [t(vwr, "clan.leader.empty")];
   return rows.map((row, posi) =>
-    t(view2, "clan.leader.line", { pos: posi + 1, name: row.name, score: row.score, members: row.members, bank: row.bank }),
+    t(vwr, "clan.leader.line", { pos: posi + 1, name: row.name, score: row.score, members: row.members, bank: row.bank }),
   );
 };
 
 export const cn = (): string[] => index.clanIds.map((id) => index.names[id] ?? id);
 
-export const sr2 = (): string[] => {
-  const size2 = index.clanIds
+export const stor = (): string[] => {
+  const szs = index.clanIds
     .map((id) => ({ id, name: index.names[id] ?? id, bytes: (() => {
-      const doc = ld5(id);
+      const doc = lddc(id);
       return doc ? JSON.stringify(doc).length : -1;
     })() }))
     .sort((left, righ) => righ.bytes - left.bytes);
-  const ob4 = size2.filter((row) => row.bytes > clan2.storage.perClanBudgetBytes).length;
+  const over = szs.filter((row) => row.bytes > CLANS.storage.perClanBudgetBytes).length;
   const used = dpb();
-  const percent = used < 0 ? 0 : Math.round((used / clan2.storage.totalBudgetBytes) * 100);
+  const percent = used < 0 ? 0 : Math.round((used / CLANS.storage.totalBudgetBytes) * 100);
   const lines = [
-    `кланов: ${index.clanIds.length}/${clan2.storage.maxClans}, размер индекса: ${JSON.stringify(index).length}/${clan2.storage.indexBudgetBytes} байт`,
-    `dynamic properties мира: ${used} байт из ${clan2.storage.totalBudgetBytes} (${percent}%)`,
-    `документов сверх бюджета: ${ob4}, кэш: ${docs.size}/${cl7}`,
+    `кланов: ${index.clanIds.length}/${CLANS.storage.maxClans}, размер индекса: ${JSON.stringify(index).length}/${CLANS.storage.indexBudgetBytes} байт`,
+    `dynamic properties мира: ${used} байт из ${CLANS.storage.totalBudgetBytes} (${percent}%)`,
+    `документов сверх бюджета: ${over}, кэш: ${docs.size}/${cach}`,
     `лимит участников: ${getTunables().clanMaxMembers}`,
   ];
-  for (const row of size2.slice(0, 8)) {
+  for (const row of szs.slice(0, 8)) {
     lines.push(`  ${row.name}: ${row.bytes < 0 ? "нет файла" : `${row.bytes} байт`}`);
   }
-  if (percent > clan2.storage.warnPercent) {
+  if (percent > CLANS.storage.warnPercent) {
     lines.push(`внимание: хранилище заполнено на ${percent}% — сократи составы или удали кланы`);
   }
   return lines;
 };
 
-export const fc6 = (): number => {
+export const fc4 = (): number => {
   let written = 0;
-  for (const clanId of [...dd2]) {
-    const doc = docs.get(clanId) ?? ld5(clanId);
+  for (const clanId of [...dd]) {
+    const doc = docs.get(clanId) ?? lddc(clanId);
     if (!doc) {
-      dd2.delete(clanId);
+      dd.delete(clanId);
       continue;
     }
-    if (sd4(doc)) written += 1;
+    if (svdc(doc)) written += 1;
   }
-  if (id3) pi();
+  if (inde) pi();
   return written;
 };
 
-export const sm4 = (): number => {
+export const sync = (): number => {
   const online = world.getAllPlayers();
   const byId = new Map<string, Player>();
   for (const player of online) byId.set(player.id, player);
-  let chan = 0;
+  let changed = 0;
   for (const clanId of index.clanIds) {
-    const doc = ld5(clanId);
+    const doc = lddc(clanId);
     if (!doc) continue;
     let dirty = false;
     for (const member of doc.members) {
@@ -815,15 +815,15 @@ export const sm4 = (): number => {
       }
     }
     if (dirty) {
-      chan += 1;
-      td2(doc);
-      if (dd2.size >= cl7) fc6();
+      changed += 1;
+      touc(doc);
+      if (dd.size >= cach) fc4();
     }
   }
-  return chan;
+  return changed;
 };
 
-const nc = (doc: cd7, key: string, params?: Record<string, string | number>): void => {
+const nc = (doc: clnd, key: string, params?: Record<string, string | number>): void => {
   for (const member of doc.members) {
     const player = fbn(member.name);
     if (!player) continue;
@@ -837,28 +837,28 @@ const nc = (doc: cd7, key: string, params?: Record<string, string | number>): vo
 
 export const ccs = (): { docs: number; dirty: number; clans: number } => ({
   docs: docs.size,
-  dirty: dd2.size,
+  dirty: dd.size,
   clans: index.clanIds.length,
 });
 
-export const fcbn = (name: string): cd7 | undefined => {
+export const fcbn = (name: string): clnd | undefined => {
   const lowe = name.trim().toLowerCase();
   for (const clanId of index.clanIds) {
     if ((index.names[clanId] ?? "").toLowerCase() !== lowe) continue;
-    return ld5(clanId);
+    return lddc(clanId);
   }
   return undefined;
 };
 
-export const if2 = (player: Player): string[] => {
+export const nvts = (player: Player): string[] => {
   const lines: string[] = [];
   for (const clanId of index.clanIds) {
-    const doc = ld5(clanId);
+    const doc = lddc(clanId);
     if (!doc) continue;
-    const invi2 = doc.invites.find((row) => row.id === player.id);
-    if (!invi2) continue;
-    const minutes = Math.max(0, Math.round((clan2.inviteTtlMs - (Date.now() - invi2.at)) / 60000));
-    lines.push(t(player, "clan.invite.line", { name: doc.name, tag: doc.tag, by: invi2.by, minutes }));
+    const nvt = doc.invites.find((row) => row.id === player.id);
+    if (!nvt) continue;
+    const minutes = Math.max(0, Math.round((CLANS.inviteTtlMs - (Date.now() - nvt.at)) / 60000));
+    lines.push(t(player, "clan.invite.line", { name: doc.name, tag: doc.tag, by: nvt.by, minutes }));
   }
   return lines;
 };

@@ -1,9 +1,9 @@
-import { sk2 } from "../../config";
+import { STORE_KEYS } from "../../config";
 import { log } from "../../kernel/logger";
-import { lwj, swj } from "../../kernel/store";
-import type { ac4, dc2, di3 } from "../../types/domain";
+import { lwj, saveWorldJson } from "../../kernel/store";
+import type { ccnf, dete, di2 } from "../../types/domain";
 
-export const dac: ac4 = {
+export const dac: ccnf = {
   threshold: 60,
   alertCooldownMs: 300_000,
   decayPerMinute: 2,
@@ -36,7 +36,7 @@ export const dac: ac4 = {
   },
 };
 
-export const di2: di3[] = [
+export const dtct: di2[] = [
   "reach",
   "attackRate",
   "speed",
@@ -48,7 +48,7 @@ export const di2: di3[] = [
   "stackAnomaly",
 ];
 
-export const ld: Partial<Record<di3, { hits: keyof ac4["limits"]; windowMs: keyof ac4["limits"] | null }>> = {
+export const LIMITS_DRIVEN: Partial<Record<di2, { hits: keyof ccnf["limits"]; windowMs: keyof ccnf["limits"] | null }>> = {
   nuke: { hits: "breakRatePerWindow", windowMs: "breakWindowMs" },
   placeRate: { hits: "placeRatePerWindow", windowMs: "placeWindowMs" },
   containerSpam: { hits: "containerOpsPerWindow", windowMs: "containerWindowMs" },
@@ -56,7 +56,7 @@ export const ld: Partial<Record<di3, { hits: keyof ac4["limits"]; windowMs: keyo
   stackAnomaly: { hits: "maxStackAmount", windowMs: null },
 };
 
-const df: (keyof dc2)[] = [
+const df: (keyof dete)[] = [
   "enabled",
   "weight",
   "windowMs",
@@ -65,49 +65,49 @@ const df: (keyof dc2)[] = [
   "mobileToleranceBonus",
 ];
 
-let config: ac4 = clone(dac);
+let config: ccnf = clone(dac);
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-const mc3 = (base: ac4, stor: Partial<ac4>): ac4 => {
-  const merg = clone(base);
-  if (typeof stor.threshold === "number") merg.threshold = stor.threshold;
-  if (typeof stor.alertCooldownMs === "number") merg.alertCooldownMs = stor.alertCooldownMs;
-  if (typeof stor.decayPerMinute === "number") merg.decayPerMinute = stor.decayPerMinute;
-  if (stor.limits) merg.limits = { ...merg.limits, ...stor.limits };
-  if (stor.detectors) {
-    for (const id of di2) {
-      const inco = stor.detectors[id];
+const merg = (base: ccnf, sto2: Partial<ccnf>): ccnf => {
+  const mrgd = clone(base);
+  if (typeof sto2.threshold === "number") mrgd.threshold = sto2.threshold;
+  if (typeof sto2.alertCooldownMs === "number") mrgd.alertCooldownMs = sto2.alertCooldownMs;
+  if (typeof sto2.decayPerMinute === "number") mrgd.decayPerMinute = sto2.decayPerMinute;
+  if (sto2.limits) mrgd.limits = { ...mrgd.limits, ...sto2.limits };
+  if (sto2.detectors) {
+    for (const id of dtct) {
+      const inco = sto2.detectors[id];
       if (!inco) continue;
-                  const next = { ...merg.detectors[id] } as Record<string, unknown>;
+                  const next = { ...mrgd.detectors[id] } as Record<string, unknown>;
       for (const fiel of df) {
         if (inco[fiel] === undefined) continue;
         next[fiel] = inco[fiel];
       }
-      merg.detectors[id] = next as unknown as dc2;
+      mrgd.detectors[id] = next as unknown as dete;
     }
   }
-  return merg;
+  return mrgd;
 };
 
-export const lac = (): ac4 => {
-  const stor = lwj<Partial<ac4> | undefined>(sk2.acConfig, undefined);
-  config = stor ? mc3(dac, stor) : clone(dac);
+export const lac = (): ccnf => {
+  const sto2 = lwj<Partial<ccnf> | undefined>(STORE_KEYS.acConfig, undefined);
+  config = sto2 ? merg(dac, sto2) : clone(dac);
   log.info("anticheat", `конфиг загружен, порог ${config.threshold}`);
   return config;
 };
 
 export const sac = (): void => {
-  swj(sk2.acConfig, config);
+  saveWorldJson(STORE_KEYS.acConfig, config);
 };
 
-export const getAcConfig = (): ac4 => config;
+export const getAcConfig = (): ccnf => config;
 
-export const dc = (id: di3): dc2 => config.detectors[id];
+export const dc = (id: di2): dete => config.detectors[id];
 
-export const rac = (): ac4 => {
+export const rac = (): ccnf => {
   config = clone(dac);
   sac();
   return config;
@@ -116,27 +116,27 @@ export const rac = (): ac4 => {
 const pv = (raw: string): number | boolean | undefined => {
   if (raw === "true") return true;
   if (raw === "false") return false;
-  const nume = Number(raw);
-  if (Number.isFinite(nume)) return nume;
+  const nmrc = Number(raw);
+  if (Number.isFinite(nmrc)) return nmrc;
   return undefined;
 };
 
-export const sap = (path: string, rv: string): { ok: boolean; message: string } => {
+export const setAcParam = (path: string, rv: string): { ok: boolean; message: string } => {
   const value = pv(rv);
   if (value === undefined) return { ok: false, message: `не число и не boolean: ${rv}` };
-  const part3 = path.split(".");
-  if (part3.length === 1) {
-    if (part3[0] === "threshold" && typeof value === "number") {
+  const parts = path.split(".");
+  if (parts.length === 1) {
+    if (parts[0] === "threshold" && typeof value === "number") {
       config.threshold = Math.max(1, Math.round(value));
       sac();
       return { ok: true, message: `threshold=${config.threshold}` };
     }
-    if (part3[0] === "alertCooldownMs" && typeof value === "number") {
+    if (parts[0] === "alertCooldownMs" && typeof value === "number") {
       config.alertCooldownMs = Math.max(1000, Math.round(value));
       sac();
       return { ok: true, message: `alertCooldownMs=${config.alertCooldownMs}` };
     }
-    if (part3[0] === "decayPerMinute" && typeof value === "number") {
+    if (parts[0] === "decayPerMinute" && typeof value === "number") {
       config.decayPerMinute = Math.max(0, value);
       sac();
       return { ok: true, message: `decayPerMinute=${config.decayPerMinute}` };
@@ -144,13 +144,13 @@ export const sap = (path: string, rv: string): { ok: boolean; message: string } 
     return { ok: false, message: `неизвестный параметр ${path}` };
   }
 
-  if (part3[0] === "detectors" && part3.length === 3) {
-    const id = part3[1] as di3;
-    if (!di2.includes(id)) return { ok: false, message: `неизвестный детектор ${part3[1]}` };
-    const fiel = part3[2] as keyof dc2;
+  if (parts[0] === "detectors" && parts.length === 3) {
+    const id = parts[1] as di2;
+    if (!dtct.includes(id)) return { ok: false, message: `неизвестный детектор ${parts[1]}` };
+    const fiel = parts[2] as keyof dete;
     const target = config.detectors[id] as unknown as Record<string, unknown>;
-    if (!(fiel in target)) return { ok: false, message: `неизвестное поле ${part3[2]}` };
-    const driv = ld[id];
+    if (!(fiel in target)) return { ok: false, message: `неизвестное поле ${parts[2]}` };
+    const driv = LIMITS_DRIVEN[id];
     if (driv && fiel !== "enabled" && fiel !== "weight") {
       const key = fiel === "windowMs" && driv.windowMs ? driv.windowMs : driv.hits;
       return { ok: false, message: `${id}.${fiel} ни на что не влияет: порог берётся из limits.${key}` };
@@ -166,9 +166,9 @@ export const sap = (path: string, rv: string): { ok: boolean; message: string } 
     return { ok: true, message: `${id}.${fiel} обновлён` };
   }
 
-  if (part3[0] === "limits" && part3.length === 2) {
-    const key = part3[1] as keyof ac4["limits"];
-    if (!(key in config.limits)) return { ok: false, message: `неизвестный лимит ${part3[1]}` };
+  if (parts[0] === "limits" && parts.length === 2) {
+    const key = parts[1] as keyof ccnf["limits"];
+    if (!(key in config.limits)) return { ok: false, message: `неизвестный лимит ${parts[1]}` };
     if (typeof value !== "number") return { ok: false, message: "лимит принимает число" };
     config.limits[key] = Math.max(0, Math.round(value));
     sac();

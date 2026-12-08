@@ -7,7 +7,7 @@ TAG="restore"
 
 ROOT="${ROOT:-/srv/swipecraft}"
 arch="${1:-}"
-ay="${ay:-0}"
+ASSUME_YES="${ASSUME_YES:-0}"
 
 [[ $EUID -eq 0 ]] || die "запусти от root"
 [[ -n "$arch" ]] || die "использование: restore.sh /srv/swipecraft/backups/daily/swipecraft-XXXX.tar.gz"
@@ -22,7 +22,7 @@ fi
 
 tar -tzf "$arch" >/dev/null || die "архив не читается"
 
-if [[ "$ay" != "1" ]]; then
+if [[ "$ASSUME_YES" != "1" ]]; then
   printf 'Восстановить %s в %s? Текущий мир будет перезаписан [yes/N]: ' "$arch" "$ROOT"
   read -r answ
   [[ "$answ" == "yes" ]] || die "отменено"

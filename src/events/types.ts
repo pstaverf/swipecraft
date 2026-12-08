@@ -1,6 +1,6 @@
 import { Entity, Player, Vector3 } from "@minecraft/server";
 
-export type ei5 =
+export type vntd =
   | "airdrop"
   | "bloodmoon"
   | "koth"
@@ -9,10 +9,10 @@ export type ei5 =
   | "bountyhunt"
   | "lifesteal";
 
-export type fr2 = "timeout" | "manual" | "recover" | "empty" | "completed" | "crash";
+export type fini = "timeout" | "manual" | "recover" | "empty" | "completed" | "crash";
 
-export interface ae2 {
-  id: ei5;
+export interface acti {
+  id: vntd;
   startedAt: number;
   endsAt: number;
   manual: boolean;
@@ -20,49 +20,49 @@ export interface ae2 {
 }
 
 export interface eh {
-  id: ei5;
+  id: vntd;
   minPlayers: number;
   defaultDurationMs: number;
-  start(active: ae2): void;
-  resume?(active: ae2): void;
-  tick(active: ae2, now: number): void;
-  finish(active: ae2, reason: fr2): void;
-  onPlayerKill?(active: ae2, killer: Player, victim: Player): void;
-  onEntityDie?(active: ae2, entity: Entity, killer: Player | undefined): void;
-  onEntityHurt?(active: ae2, entity: Entity, atta: Player, damage: number): void;
-  onPlayerBreakBlock?(active: ae2, player: Player, bti: string, location: Vector3): void;
+  start(active: acti): void;
+  resume?(active: acti): void;
+  tick(active: acti, now: number): void;
+  finish(active: acti, reason: fini): void;
+  onPlayerKill?(active: acti, killer: Player, victim: Player): void;
+  onEntityDie?(active: acti, entity: Entity, killer: Player | undefined): void;
+  onEntityHurt?(active: acti, entity: Entity, atta: Player, damage: number): void;
+  onPlayerBreakBlock?(active: acti, player: Player, bti: string, location: Vector3): void;
 }
 
-export interface pr3 {
+export interface pend {
   playerId: string;
   playerName: string;
-  event: ei5;
+  event: vntd;
   reason: string;
   at: number;
 }
 
 export interface pe {
-  history: ei5[];
+  history: vntd[];
   nextAt: number;
-  planned: ei5;
+  planned: vntd;
   postponed: number;
-  active?: ae2;
+  active?: acti;
   announced5: number;
   announced1: number;
   emptySince: number;
   lastFinishedAt: number;
-  pending: pr3[];
+  pending: pend[];
 }
 
-export interface le2 {
+export interface ltnt {
   item: string;
   min: number;
   max: number;
   weight: number;
 }
 
-export interface lt2 {
+export interface lttb {
   guaranteed: { item: string; amount: number }[];
   rolls: number;
-  pool: le2[];
+  pool: ltnt[];
 }

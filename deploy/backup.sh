@@ -15,7 +15,7 @@ mkdir -p "$DEST/daily" "$DEST/weekly" "$DEST/weekly"
 exec 9>"$DEST/.backup.lock"
 flock -n 9 || { echo "[backup] уже выполняется другой бэкап"; exit 0; }
 
-ss3=0
+svs=0
 
 console_send() {
   [[ -p "$FIFO" ]] || return 1
@@ -25,7 +25,7 @@ console_send() {
 
 finish() {
   local rc=$?
-  if [[ $ss3 -eq 1 ]]; then
+  if [[ $svs -eq 1 ]]; then
     console_send 'save resume' || true
   fi
   rm -f "$TMP"
@@ -47,7 +47,7 @@ archive() {
 
 if systemctl is-active --quiet swipecraft.service 2>/dev/null && [[ -p "$FIFO" ]]; then
   if console_send 'save hold'; then
-    ss3=1
+    svs=1
     sleep 3
     echo "[backup] горячий бэкап (save hold)"
   else

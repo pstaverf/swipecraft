@@ -3,7 +3,7 @@ import { log } from "../kernel/logger";
 
 export const AIR = "minecraft:air";
 
-export const rp2 = (player: Player, block: Block): boolean => {
+export const revertPlacement = (player: Player, block: Block): boolean => {
   const typeId = block.typeId;
   if (typeId === AIR) return false;
   try {

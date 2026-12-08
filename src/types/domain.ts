@@ -1,6 +1,6 @@
 export type Lang = "ru" | "en";
 
-export type di3 =
+export type di2 =
   | "reach"
   | "attackRate"
   | "speed"
@@ -11,7 +11,7 @@ export type di3 =
   | "entitySpam"
   | "stackAnomaly";
 
-export interface prof2 {
+export interface pro3 {
   name: string;
   lang: Lang;
   kills: number;
@@ -23,14 +23,14 @@ export interface prof2 {
   banReason: string;
   banUntil: number;
   acScore: number;
-  flags: Partial<Record<di3, number>>;
+  flags: Partial<Record<di2, number>>;
   rtpReadyAt: number;
   mobile: boolean;
     playToday: number;
   playDay: number;
 }
 
-export interface ae4 {
+export interface AuditEntry {
   t: number;
   actor: string;
   action: string;
@@ -38,7 +38,7 @@ export interface ae4 {
   detail: string;
 }
 
-export interface ss7 {
+export interface ssns {
   index: number;
   startedAt: number;
   wipeArmed: boolean;
@@ -48,13 +48,13 @@ export interface ss7 {
   code: string;
 }
 
-export interface bs2 {
+export interface brdr {
   radius: number;
   updatedAt: number;
   week: number;
 }
 
-export interface dc2 {
+export interface dete {
   enabled: boolean;
   weight: number;
   windowMs: number;
@@ -63,11 +63,11 @@ export interface dc2 {
   mobileToleranceBonus: number;
 }
 
-export interface ac4 {
+export interface ccnf {
   threshold: number;
   alertCooldownMs: number;
   decayPerMinute: number;
-  detectors: Record<di3, dc2>;
+  detectors: Record<di2, dete>;
   limits: {
     maxStackAmount: number;
     containerOpsPerWindow: number;
@@ -86,15 +86,15 @@ export interface ac4 {
   };
 }
 
-export type dt4 = "none" | "bronze" | "silver" | "gold";
+export type dt2 = "none" | "bronze" | "silver" | "gold";
 
-export type rari = "common" | "rare" | "epic" | "legendary";
+export type rar2 = "common" | "rare" | "epic" | "legendary";
 
-export type ci7 = "basic" | "elite";
+export type ci2 = "basic" | "elite";
 
-export type cr5 = "leader" | "officer" | "member";
+export type cr2 = "leader" | "officer" | "member";
 
-export interface pm2 {
+export interface PlayerMeta {
   name: string;
   updatedAt: number;
   joinedAt: number;
@@ -125,13 +125,13 @@ export interface pm2 {
   pvpKills: number;
   pvpDeaths: number;
   streakAt: number;
-  donorTier: dt4;
+  donorTier: dt2;
   donorUntil: number;
   dailyDay: number;
   dailyStreak: number;
   quests: Record<string, number>;
   claimedQuests: Record<string, number>;
-  cosmetics: cs2;
+  cosmetics: cs;
   refCode: string;
   refBy: string;
   refBoundAt: number;
@@ -149,7 +149,7 @@ export interface qd {
   amount: number;
 }
 
-export interface qr2 {
+export interface qr {
   id: string;
   ownerId: string;
   ownerName: string;
@@ -165,7 +165,7 @@ export interface qr2 {
   buffer: qd[];
 }
 
-export type tti2 = "whisper" | "oath" | "ash";
+export type TotemTierId = "whisper" | "oath" | "ash";
 
 export interface tes {
   id: string;
@@ -180,9 +180,9 @@ export interface tts {
   effects: tes[];
 }
 
-export interface tr6 {
+export interface TotemRow {
   serial: string;
-  tier: tti2;
+  tier: TotemTierId;
   charges: number;
   forgedAt: number;
   forgedBy: string;
@@ -190,7 +190,7 @@ export interface tr6 {
     spentAt: number;
 }
 
-export interface tdc {
+export interface TotemDayCounter {
   day: string;
   saves: number;
   forges: number;
@@ -198,19 +198,19 @@ export interface tdc {
 
 export interface tr {
   season: number;
-  rows: tr6[];
-  day: Record<string, tdc>;
+  rows: TotemRow[];
+  day: Record<string, TotemDayCounter>;
   lastSave: Record<string, number>;
 }
 
-export interface tr4 {
+export interface TotemResult {
   ok: boolean;
   key: string;
   params?: Record<string, string | number>;
 }
 
 export interface ttv {
-  id: tti2;
+  id: TotemTierId;
   charges: number;
   coinCost: number;
   emeralds: number;
@@ -235,7 +235,7 @@ export interface sbs {
     foreign: number;
 }
 
-export interface et {
+export interface EcoTunables {
   transferFeePercent: number;
   marketCommissionPercent: number;
   mintCapPerDay: number;
@@ -259,13 +259,13 @@ export interface et {
     hudSidebarEnabled: boolean;
 }
 
-export interface ea2 {
+export interface EcoAccount {
   name: string;
   coins: number;
 }
 
-export interface el2 {
-  accounts: Record<string, ea2>;
+export interface EcoLedger {
+  accounts: Record<string, EcoAccount>;
   minted: number;
   burned: number;
   fees: number;
@@ -274,7 +274,7 @@ export interface el2 {
   txCount: number;
 }
 
-export interface tr7 {
+export interface txre {
   t: number;
   from: string;
   to: string;
@@ -283,7 +283,7 @@ export interface tr7 {
   kind: string;
 }
 
-export interface si2 {
+export interface seri {
   typeId: string;
   amount: number;
   nameTag?: string;
@@ -291,28 +291,28 @@ export interface si2 {
   enchant?: { id: string; level: number }[];
 }
 
-export interface list4 {
+export interface lis4 {
   id: string;
   sellerId: string;
   sellerName: string;
-  item: si2;
+  item: seri;
   price: number;
   createdAt: number;
   expiresAt: number;
   expired: boolean;
 }
 
-export interface cm2 {
+export interface clnm {
   id: string;
   name: string;
-  role: cr5;
+  role: cr2;
   joinedAt: number;
   lastSeen: number;
   kills: number;
   points: number;
 }
 
-export interface cw2 {
+export interface clnw {
   clanId: string;
   startedAt: number;
   endsAt: number;
@@ -331,7 +331,7 @@ export interface ch {
   dimensionId: string;
 }
 
-export interface cd7 {
+export interface clnd {
   id: string;
   name: string;
   tag: string;
@@ -340,9 +340,9 @@ export interface cd7 {
   board: string;
   bank: number;
   home?: ch;
-  members: cm2[];
+  members: clnm[];
   invites: { id: string; name: string; at: number; by: string }[];
-  wars: cw2[];
+  wars: clnw[];
   score: number;
   wins: number;
   losses: number;
@@ -353,37 +353,37 @@ export interface cd7 {
   homeReadyAt: Record<string, number>;
 }
 
-export interface ci2 {
+export interface clns {
   clanIds: string[];
   byPlayer: Record<string, string>;
   names: Record<string, string>;
   totalBytes: number;
 }
 
-export interface ce5 {
+export interface csnt {
   item: string;
   min: number;
   max: number;
   weight: number;
-  rarity: rari;
+  rarity: rar2;
   enchant?: { id: string; level: number }[];
 }
 
-export interface cd6 {
+export interface csdf {
   label: string;
   priceCoins: number;
   priceKeys: number;
   rolls: number;
-  pool: ce5[];
+  pool: csnt[];
 }
 
 export interface cle {
   t: number;
   player: string;
-  caseId: ci7;
+  caseId: ci2;
   item: string;
   amount: number;
-  rarity: rari;
+  rarity: rar2;
   paid: number;
   pity: boolean;
 }
@@ -392,7 +392,7 @@ export interface dr {
   id: string;
   playerId: string;
   player: string;
-  tier: dt4;
+  tier: dt2;
   days: number;
   note: string;
   at: number;
@@ -402,26 +402,26 @@ export interface dr {
 
 export type ck = "trail" | "prefix" | "suffix" | "join";
 
-export interface rd5 {
+export interface RankDef {
   id: string;
   order: number;
   label: string;
   tag: string;
-  rarity: rari;
+  rarity: rar2;
   weight: number;
 }
 
-export interface cd4 {
+export interface cosm {
   id: string;
   kind: ck;
   label: string;
   priceCoins: number;
   weight: number;
-  rarity: rari;
+  rarity: rar2;
   value: string;
 }
 
-export interface cs2 {
+export interface cs {
   owned: string[];
   rolls: number;
   equipped: Record<ck, string>;
@@ -459,7 +459,7 @@ export interface rr3 {
   by: string;
 }
 
-export interface tr10 {
+export interface tprw {
   id: string;
   name: string;
   kills: number;

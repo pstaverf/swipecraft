@@ -1,13 +1,13 @@
 type leve = "debug" | "info" | "warn" | "error";
 
-const rl5 = 200;
+const rl2 = 200;
 const ring: string[] = [];
 
 const stam = (): string => new Date().toISOString().slice(11, 19);
 
 const push = (line: string): void => {
   ring.push(line);
-  if (ring.length > rl5) ring.shift();
+  if (ring.length > rl2) ring.shift();
 };
 
 const emit = (level: leve, scope: string, message: string): void => {
@@ -27,7 +27,7 @@ export const log = {
   dump: (): string => ring.join("\n"),
 };
 
-export const de2 = (error: unknown): string => {
+export const desc = (error: unknown): string => {
   if (error instanceof Error) return `${error.name}: ${error.message}`;
   return String(error);
 };

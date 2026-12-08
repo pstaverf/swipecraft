@@ -118,12 +118,12 @@ systemctl enable --now swipecraft.service
 systemctl enable --now swipecraft-backup.timer
 
 log "ожидание готовности"
-read3=0
+rd=0
 for _ in $(seq 1 60); do
-  if grep -qE 'Server started\.' "$ROOT/logs/console.log" 2>/dev/null; then read3=1; break; fi
+  if grep -qE 'Server started\.' "$ROOT/logs/console.log" 2>/dev/null; then rd=1; break; fi
   sleep 2
 done
-if [[ $read3 -eq 0 ]]; then
+if [[ $rd -eq 0 ]]; then
   systemctl status swipecraft.service --no-pager -l | tail -30
   die "сервер не поднялся за 120 секунд, смотри $ROOT/logs/console.log"
 fi

@@ -150,19 +150,19 @@ const en: Dict = {
   "common.seconds": "{n}s",
 };
 
-const dict2: Record<Lang, Dict> = { ru, en };
+const dcts: Record<Lang, Dict> = { ru, en };
 const extr: Record<Lang, Dict> = { ru: {}, en: {} };
 
-export const ad = (lang: Lang, dict: Dict): void => {
+export const addDict = (lang: Lang, dict: Dict): void => {
   Object.assign(extr[lang], dict);
 };
 
-const mp = new Set<string>();
+const missingParams = new Set<string>();
 
 const mk = new Set<string>();
 
-const look = (lang: Lang, key: string): string => {
-  const value = dict2[lang][key] ?? extr[lang][key] ?? dict2.ru[key] ?? extr.ru[key];
+const lookup = (lang: Lang, key: string): string => {
+  const value = dcts[lang][key] ?? extr[lang][key] ?? dcts.ru[key] ?? extr.ru[key];
   if (value !== undefined) return value;
   if (!mk.has(key)) {
     mk.add(key);
@@ -172,41 +172,41 @@ const look = (lang: Lang, key: string): string => {
 };
 
 export const missingKeyCount = (): number => mk.size;
-export const missingParamCount = (): number => mp.size;
+export const missingParamCount = (): number => missingParams.size;
 
 const subs = (key: string, temp: string, params?: Record<string, string | number>): string => {
-      const fill2 = params ? temp.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] === undefined ? match : String(params[name]))) : temp;
-  const left = fill2.match(/\{(\w+)\}/);
-  if (left && !mp.has(key)) {
-    mp.add(key);
+      const filled = params ? temp.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] === undefined ? match : String(params[name]))) : temp;
+  const left = filled.match(/\{(\w+)\}/);
+  if (left && !missingParams.has(key)) {
+    missingParams.add(key);
     log.warn("i18n", `в «${key}» не подставлен плейсхолдер {${left[1]}} — вызов передаёт другие параметры`);
   }
-  return fill2;
+  return filled;
 };
 
-const pl2 = new Map<string, Lang>();
+const pl = new Map<string, Lang>();
 
-export const sl2 = (playerId: string, lang: Lang): void => {
-  pl2.set(playerId, lang);
+export const setl = (playerId: string, lang: Lang): void => {
+  pl.set(playerId, lang);
 };
 
-export const gl5 = (playerId: string): Lang => pl2.get(playerId) ?? "ru";
+export const getl = (playerId: string): Lang => pl.get(playerId) ?? "ru";
 
 export const t = (player: Player | undefined, key: string, params?: Record<string, string | number>): string =>
-  subs(key, look(player ? gl5(player.id) : "ru", key), params);
+  subs(key, lookup(player ? getl(player.id) : "ru", key), params);
 
 export const raw = (lang: Lang, key: string, params?: Record<string, string | number>): string =>
-  subs(key, look(lang, key), params);
+  subs(key, lookup(lang, key), params);
 
-export const tran2 = raw;
+export const tran = raw;
 
 export const dictionaryStats = (): { ru: number; en: number; missingEn: string[]; missingRu: string[] } => {
-  const rk2 = new Set([...Object.keys(dict2.ru), ...Object.keys(extr.ru)]);
-  const ek = new Set([...Object.keys(dict2.en), ...Object.keys(extr.en)]);
+  const ruke = new Set([...Object.keys(dcts.ru), ...Object.keys(extr.ru)]);
+  const ek = new Set([...Object.keys(dcts.en), ...Object.keys(extr.en)]);
   return {
-    ru: rk2.size,
+    ru: ruke.size,
     en: ek.size,
-    missingEn: [...rk2].filter((key) => !ek.has(key)).sort(),
-    missingRu: [...ek].filter((key) => !rk2.has(key)).sort(),
+    missingEn: [...ruke].filter((key) => !ek.has(key)).sort(),
+    missingRu: [...ek].filter((key) => !ruke.has(key)).sort(),
   };
 };

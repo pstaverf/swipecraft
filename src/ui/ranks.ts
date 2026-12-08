@@ -2,52 +2,52 @@ import { Player } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { sra } from "../kernel/guard";
 import { t } from "../kernel/i18n";
-import { curr, rc7 } from "../meta/config";
+import { CURRENCY, RANK_CASE } from "../meta/config";
 import { getTunables } from "../meta/economy";
-import { rl6, rol, rs4, rankTopLines, rollRanks } from "../meta/ranks";
-import { sendPaged, bn } from "./common";
-import { om4 } from "./menu";
+import { rnkl, rol, rs2, rankTopLines, rollRanks } from "../meta/ranks";
+import { sendPaged, busyNote } from "./common";
+import { openMenu } from "./menu";
 import "./messages";
 
-const acti2 = ["one", "five", "menu"] as const;
+const ACTIONS = ["one", "five", "menu"] as const;
 
-export const or5 = async (player: Player): Promise<void> => {
+export const pnrn = async (player: Player): Promise<void> => {
   await sra("ui:ranks", async () => {
-    const gate2 = !getTunables().ranksEnabled;
+    const gtd = !getTunables().ranksEnabled;
     const body = [
-      ...rs4(player),
+      ...rs2(player),
       "",
       ...rankTopLines(player),
       "",
       t(player, "rank.ladder"),
-      ...rl6(player),
+      ...rnkl(player),
       "",
       ...rol(player),
-      ...(gate2 ? ["", `§c${t(player, "rank.off")}`] : []),
+      ...(gtd ? ["", `§c${t(player, "rank.off")}`] : []),
     ]
       .join("\n")
       .slice(0, 1800);
-    const rl7 = t(player, "rank.roll");
+    const rlll = t(player, "rank.roll");
     const form = new ActionFormData()
       .title(`${t(player, "rank.title")} · ${player.name}`)
       .body(body)
-      .button(`${rl7} ×1 · ${rc7.priceCoins} ${curr.symbol}`)
-      .button(`${rl7} ×5 · ${rc7.priceCoins * 5} ${curr.symbol}`)
+      .button(`${rlll} ×1 · ${RANK_CASE.priceCoins} ${CURRENCY.symbol}`)
+      .button(`${rlll} ×5 · ${RANK_CASE.priceCoins * 5} ${CURRENCY.symbol}`)
       .button(t(player, "ui.menu"));
 
     const response = await form.show(player);
     if (response.canceled || response.selection === undefined) {
-      bn(player, response);
+      busyNote(player, response);
       return;
     }
-    const action = acti2[response.selection];
+    const action = ACTIONS[response.selection];
     if (action === "menu") {
-      await om4(player);
+      await openMenu(player);
       return;
     }
     const result = rollRanks(player, action === "five" ? 5 : 1);
     player.sendMessage(t(player, result.key, result.params));
     if (result.lines && result.lines.length > 0) sendPaged(player, result.lines);
-    if (result.ok) await or5(player);
+    if (result.ok) await pnrn(player);
   });
 };

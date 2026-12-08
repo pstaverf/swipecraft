@@ -1,21 +1,21 @@
 import { Player, world } from "@minecraft/server";
 import { getAcConfig } from "./anticheat/config";
-import { rt2 } from "../kernel/ticker";
+import { regi } from "../kernel/ticker";
 import { audit } from "./audit";
 
 const co = new Map<string, number[]>();
-const po2 = new Map<string, number[]>();
-const ld4 = new Map<string, number>();
+const po = new Map<string, number[]>();
+const lstd = new Map<string, number>();
 
-const prun = (times: number[], windowMs: number): void => {
+const prn = (times: number[], windowMs: number): void => {
   const limit = Date.now() - windowMs;
   while (times.length > 0 && times[0] < limit) times.shift();
 };
 
-const trac2 = (store: Map<string, number[]>, playerId: string, windowMs: number): number => {
+const trck = (store: Map<string, number[]>, playerId: string, windowMs: number): number => {
   const list = store.get(playerId) ?? [];
   list.push(Date.now());
-  prun(list, windowMs);
+  prn(list, windowMs);
   store.set(playerId, list);
   return list.length;
 };
@@ -41,7 +41,7 @@ export const iad = (): void => {
     if (!player) return;
     if (!ic(event.block.typeId)) return;
     const config = getAcConfig();
-    const count = trac2(co, player.id, config.limits.containerWindowMs);
+    const count = trck(co, player.id, config.limits.containerWindowMs);
     if (count > config.limits.containerOpsPerWindow) {
       event.cancel = true;
       audit("antidupe", "container-throttle", player.name, `${event.block.typeId} ${count} операций`);
@@ -52,20 +52,20 @@ export const iad = (): void => {
     const player = event.entity;
     if (!(player instanceof Player)) return;
     const config = getAcConfig();
-    const count = trac2(po2, player.id, config.limits.entityWindowMs);
+    const count = trck(po, player.id, config.limits.entityWindowMs);
     if (count > config.limits.entityOpsPerWindow * 3) {
-      po2.set(player.id, []);
+      po.set(player.id, []);
       audit("antidupe", "pickup-flood", player.name, `${count} подборов за ${config.limits.entityWindowMs}мс`);
     }
   });
 
   world.afterEvents.entityDie.subscribe((event) => {
-    if (event.deadEntity instanceof Player) ld4.set(event.deadEntity.id, Date.now());
+    if (event.deadEntity instanceof Player) lstd.set(event.deadEntity.id, Date.now());
   });
 
   world.afterEvents.playerSpawn.subscribe((event) => {
     const player = event.player;
-    const died = ld4.get(player.id);
+    const died = lstd.get(player.id);
     if (died && Date.now() - died < 2500) {
       audit("antidupe", "fast-respawn", player.name, `респавн через ${Date.now() - died}мс после смерти`);
     }
@@ -73,23 +73,23 @@ export const iad = (): void => {
 
   world.beforeEvents.playerLeave.subscribe((event) => {
     co.delete(event.player.id);
-    po2.delete(event.player.id);
+    po.delete(event.player.id);
   });
 
-  rt2("antidupe-cleanup", 1200, 2, () => {
+  regi("antidupe-cleanup", 1200, 2, () => {
     const now = Date.now();
     for (const [playerId, times] of co.entries()) {
-      const fres = times.filter((time) => now - time < 10_000);
-      if (fres.length === 0) co.delete(playerId);
-      else co.set(playerId, fres);
+      const frsh = times.filter((time) => now - time < 10_000);
+      if (frsh.length === 0) co.delete(playerId);
+      else co.set(playerId, frsh);
     }
-    for (const [playerId, times] of po2.entries()) {
-      const fres = times.filter((time) => now - time < 10_000);
-      if (fres.length === 0) po2.delete(playerId);
-      else po2.set(playerId, fres);
+    for (const [playerId, times] of po.entries()) {
+      const frsh = times.filter((time) => now - time < 10_000);
+      if (frsh.length === 0) po.delete(playerId);
+      else po.set(playerId, frsh);
     }
-    for (const [playerId, time] of ld4.entries()) {
-      if (now - time > 60_000) ld4.delete(playerId);
+    for (const [playerId, time] of lstd.entries()) {
+      if (now - time > 60_000) lstd.delete(playerId);
     }
   });
 };
