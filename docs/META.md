@@ -118,7 +118,7 @@ initAudit → applyWorldRules → initSeason → initBorder → initSpawn → in
 | `donorTrailsEnabled` | `true` | только партиклы трейлов: `spawnTrail` выходит `false` до проверки экипировки |
 | `quarryEnabled` | `true` | авто-шахты: `quarryTick` выходит сразу, буферы и записи `sw:quarry` не трогаются |
 | `totemsEnabled` | `true` | тотемы: обряд отказывает, `beforeEvents.entityHurt` не отменяется, реестр `sw:totems` и предметы не трогаются |
-| `spawnProtectEnabled` | `true` | защиту спавна: ломку, установку, вёдра и взрывы на площади (см. `docs/WORLD-MODS.md` §2) |
+| `spawnProtectEnabled` | `true` | защиту **периферии** лобби: ломку, установку, вёдра и взрывы в круге (клетки монумента защищены всегда — см. `docs/WORLD-MODS.md` §2.1) |
 | `ranksEnabled` | `true` | ранги: кейс закрывается, `rankTag` и префикс над головой снимаются, собранные ранги не теряются |
 | `hudBarEnabled` | `true` | персональную строку статуса (action bar) |
 | `hudSidebarEnabled` | `true` | общий сайдбар (`world.scoreboard`, слот `Sidebar`) |

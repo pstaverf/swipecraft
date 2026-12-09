@@ -2188,11 +2188,11 @@ check("установка на спавне откатывается, предм
       prob().forgetNotice(ali2.id);
       const placed = mc.placeBlock(ali2, { x: 2, y: 80, z: 2 }, "minecraft:cobblestone");
   must(placed.placed === "minecraft:air", `блок на спавне остался стоять: ${placed.placed}`);
-  must(cii(ali2, "minecraft:cobblestone") === before + 1, `предмет не вернулся в руки (было ${before}) — откат был бы кражей`);
+  must(cii(ali2, "minecraft:cobblestone") === before, `предметов стало ${cii(ali2, "minecraft:cobblestone")} вместо ${before}: mock тратит стек при установке, защита должна вернуть ровно один`);
   must(/блок убрал обратно/.test(chtf(ali2).join(" / ")), "отказ установки не объяснён");
     const cell = mc.placeBlock(ali2, { x: 0, y: 79, z: 0 }, "minecraft:cobblestone");
   must(cell.placed === "minecraft:polished_andesite", `клетка blueprint'а откатана в ${cell.placed}, а не в плиту`);
-  must(cii(ali2, "minecraft:cobblestone") === before + 2, "при откате в клетку blueprint'а предмет пропал");
+  must(cii(ali2, "minecraft:cobblestone") === before, `откат в клетку blueprint'а меняет инвентарь: ${cii(ali2, "minecraft:cobblestone")} вместо ${before}`);
   must((wallet("p-alice").coins ?? 0) === coins, "защита спавна тронула монеты");
   const status = prob().spawnProtectStatus();
   must(status.placeReverted >= 2, `откатов установки насчитано ${status.placeReverted}`);
@@ -2306,34 +2306,47 @@ check("респавн гасит окна частот, но не накопле
   return `скор ${before} пережил респавн, grace выдан, после resetState — 0`;
 });
 
-check("защита не мешает скрипту чинить спавн, а стоп-кран открывает ломку", () => {
+check("защита не мешает скрипту чинить спавн, монумент держит даже стоп-кран", () => {
   const probe = prob();
   const build = sbp();
       drainBuild();
+  const patch = build.spawnBlueprint().find((cell) => cell.x === 3 && cell.y === 79 && cell.z === 3);
+  must(patch !== undefined, "клетки (3, 79, 3) нет в blueprint'е — проверке не на что опираться");
   mc.state.blockOverrides.set(cllk(3, 79, 3), "minecraft:air");
   const launch = build.startSpawnBuild("stable", "repair");
   must(launch.ok, `починка не запустилась: ${JSON.stringify(launch)}`);
-  mc.tickTimes(60);
-  must(build.spawnStatus().running === false, `починка не завершилась за 12 проходов: ${JSON.stringify(build.spawnStatus())}`);
-  must(mc.state.blockOverrides.get(cllk(3, 79, 3)) === "minecraft:polished_andesite", "защита помешала скрипту починить спавн");
+  mc.tickTimes(Math.ceil(build.spawnBlueprintSize() / 120) * 5 + 20);
+  must(build.spawnStatus().running === false, `починка не завершилась за ${Math.ceil(build.spawnBlueprintSize() / 120) + 4} проходов: ${JSON.stringify(build.spawnStatus())}`);
+  must(mc.state.blockOverrides.get(cllk(3, 79, 3)) === patch.typeId, `защита помешала скрипту починить спавн: ${mc.state.blockOverrides.get(cllk(3, 79, 3))}`);
+  mc.state.blockOverrides.set(cllk(5, 79, 20), "minecraft:diamond_block");
   rpl("sw:meta", admin, "set", "spawnProtectEnabled", "false");
   flush();
-  const off = mc.breakBlock(ali2, { x: 0, y: 79, z: 0 });
-  must(off.cancelled === false, "стоп-кран не снял защиту: ломать спавн по-прежнему нельзя");
-  must(mc.state.blockOverrides.get(floo) === "minecraft:air", "при выключенной защите дыра в полу не появилась");
+  const off = mc.breakBlock(ali2, { x: 5, y: 79, z: 20 });
+  must(off.cancelled === false, "стоп-кран не снял защиту лобби: ломать по-прежнему нельзя");
+  must(mc.state.blockOverrides.get(cllk(5, 79, 20)) === "minecraft:air", "при выключенной защите блок вне монумента не сломался");
+  const hold = mc.breakBlock(ali2, { x: 0, y: 79, z: 0 });
+  must(hold.cancelled === true, "стоп-кран открыл ломку монумента: плиту спавна можно снести");
+  ali2.addTag("sw:builder");
+  must(probe.spawnProtectStatus().builder === true, "статус защиты не видит игрока с тегом sw:builder");
+  const edit = mc.breakBlock(ali2, { x: 0, y: 79, z: 0 });
+  must(edit.cancelled === false, "тег sw:builder не даёт ломать монумент — лобби нельзя перестроить");
+  must(mc.state.blockOverrides.get(floo) === "minecraft:air", "под строителем плита всё равно осталась");
+  ali2.removeTag("sw:builder");
   rpl("sw:meta", admin, "set", "spawnProtectEnabled", "true");
   flush();
+  const pour = mc.placeBlock(ali2, { x: 0, y: 82, z: 0 }, "minecraft:tnt");
+  must(pour.placed === "minecraft:air", `чужой блок встал в клетку воздуха на площади: ${pour.placed}`);
   probe.forgetNotice(ali2.id);
-  drainBuild();
+      drainBuild();
   const rela = build.startSpawnBuild("stable", "repair");
   must(rela.ok, `вторая починка не запустилась: ${JSON.stringify(rela)}`);
-  mc.tickTimes(60);
+  mc.tickTimes(Math.ceil(build.spawnBlueprintSize() / 120) * 5 + 20);
   const st = sbp().spawnStatus();
   must(
     mc.state.blockOverrides.get(floo) === "minecraft:polished_andesite",
     `после включения защита помешала вернуть плиту: ${mc.state.blockOverrides.get(floo)} при статусе ${JSON.stringify(st)}`,
   );
-  return "починка работает при обоих положениях стоп-крана";
+  return "починка работает, монумент держит стоп-кран, sw:builder открывает правку";
 });
 
 await step("экран «Моды мира» показывает защиту спавна и кричит, когда она снята", async () => {
@@ -2463,9 +2476,12 @@ check("декор спавна не отрезает вход и не трога
     must(at(dx, 80, dz) !== "minecraft:iron_bars", `проём дорожки (${dx}, ${dz}) закован в iron_bars`);
   }
     const water = cells.filter((cell) => cell.typeId === "minecraft:water");
-  must(water.length === 9, `чаша фонтана: ${water.length} клеток воды`);
-  must(water.every((cell) => cell.y === 79), "вода фонтана стоит выше уровня плиты");
+  const bowl = water.filter((cell) => cell.x === 0 && Math.abs(cell.z - 6) <= 1).length
+    + water.filter((cell) => Math.abs(cell.x) === 1 && Math.abs(cell.z - 6) <= 1).length;
+  must(bowl === 9, `чаша фонтана: ${bowl} клеток воды вместо 3×3`);
+  must(water.every((cell) => cell.y === 79), `вода выше уровня плиты: ${water.filter((cell) => cell.y !== 79).map((cell) => `${cell.x},${cell.y},${cell.z}`).join(" ")}`);
   must(water.some((cell) => cell.x === 0 && cell.z === 6), "фонтан уехал из центра южной части площади");
+  must(water.filter((cell) => cell.x === 0 && cell.z >= 8).length >= 3, "из фонтана не идёт канал к южным воротам");
     const flowers = cells.filter((cell) => /poppy|daisy|allium|cornflower|short_grass/.test(cell.typeId));
   must(flowers.length >= 16, `цветов ${flowers.length}`);
   const rail = cells.filter((cell) => cell.typeId === "minecraft:iron_bars");
@@ -2473,6 +2489,102 @@ check("декор спавна не отрезает вход и не трога
   const lant = cells.filter((cell) => /lantern|sea_lantern/.test(cell.typeId));
   must(lant.length >= 12, `фонарей всего ${lant.length}`);
   return `проёма 4, воды 9, цветов ${flowers.length}, ограды ${rail.length}, светильников ${lant.length}`;
+});
+
+const WADABLE = new Set([
+  "minecraft:water",
+  "minecraft:lantern",
+  "minecraft:soul_lantern",
+  "minecraft:copper_chain",
+  "minecraft:poppy",
+  "minecraft:oxeye_daisy",
+  "minecraft:allium",
+  "minecraft:cornflower",
+  "minecraft:short_grass",
+  "minecraft:sunflower",
+  "minecraft:lilac",
+  "minecraft:rose_bush",
+  "minecraft:peony",
+]);
+
+const solidish = (at, x, y, z) => {
+  const typeId = at.get(cllk(x, y, z));
+  return typeId !== undefined && !WADABLE.has(typeId) && typeId !== "minecraft:iron_bars";
+};
+
+check("под водой дно, под цветами грунт — ничего не висит над пустотой", () => {
+  const build = sbp();
+  const cells = build.spawnBlueprint();
+  const at = new Map(cells.map((cell) => [cllk(cell.x, cell.y, cell.z), cell.typeId]));
+  const water = cells.filter((cell) => cell.typeId === "minecraft:water");
+  const plants = cells.filter((cell) => /poppy|daisy|allium|cornflower|short_grass|sunflower|lilac|rose_bush|peony/.test(cell.typeId));
+  const bottomless = water.filter((cell) => !solidish(at, cell.x, cell.y - 1, cell.z));
+  const floating = plants.filter((cell) => !solidish(at, cell.x, cell.y - 1, cell.z));
+  const upper = cells.filter((cell) => cell.y >= 86 && !/lantern|chain|bars|shroomlight|sea_lantern/.test(cell.typeId));
+  const untethered = upper.filter((cell) =>
+    !solidish(at, cell.x, cell.y - 1, cell.z) &&
+    !solidish(at, cell.x + 1, cell.y, cell.z) &&
+    !solidish(at, cell.x - 1, cell.y, cell.z) &&
+    !solidish(at, cell.x, cell.y, cell.z + 1) &&
+    !solidish(at, cell.x, cell.y, cell.z - 1));
+  must(water.length >= 12, `воды всего ${water.length} — чаша и канал не набраны`);
+  must(bottomless.length === 0, `вода без дна: ${bottomless.slice(0, 4).map((cell) => `${cell.x},${cell.y},${cell.z}`).join(" ")}`);
+  must(floating.length === 0, `растения висят в воздухе: ${floating.slice(0, 4).map((cell) => `${cell.x},${cell.y},${cell.z}`).join(" ")}`);
+  must(untethered.length === 0, `блоки верхнего яруса ничем не закреплены: ${untethered.slice(0, 4).map((cell) => `${cell.typeId.replace("minecraft:", "")} (${cell.x}, ${cell.y}, ${cell.z})`).join(" ")}`);
+  return `воды ${water.length}, растений ${plants.length}, незакреплённых наверху ${untethered.length}`;
+});
+
+check("планировка проходима: от каждой дорожки можно дойти до центра и алтаря", () => {
+  const build = sbp();
+  const cells = build.spawnBlueprint();
+  const at = new Map(cells.map((cell) => [cllk(cell.x, cell.y, cell.z), cell.typeId]));
+  const free = (x, y, z) => {
+    const typeId = at.get(cllk(x, y, z));
+    return typeId === undefined || WADABLE.has(typeId);
+  };
+  const stand = (x, y, z) => {
+    const under = at.get(cllk(x, y - 1, z));
+    if (under === undefined || WADABLE.has(under) || under === "minecraft:iron_bars") return false;
+    return free(x, y, z) && free(x, y + 1, z);
+  };
+  const reach = (start) => {
+    const seen = new Set([cllk(start.x, start.y, start.z)]);
+    const queue = [start];
+    while (queue.length > 0) {
+      const here = queue.shift();
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        for (const dy of [0, 1, -1]) {
+          const spot = { x: here.x + dx, y: here.y + dy, z: here.z + dz };
+          const key = cllk(spot.x, spot.y, spot.z);
+          if (seen.has(key) || !stand(spot.x, spot.y, spot.z)) continue;
+          seen.add(key);
+          queue.push(spot);
+        }
+      }
+    }
+    return seen;
+  };
+  must(stand(0, 80, 0), "точка возрождения (0, 80, 0) не пригодна, чтобы стоять");
+  must(!at.has(cllk(0, 80, 0)) && !at.has(cllk(0, 81, 0)), "в столбе точки возрождения встал блок декора");
+  const paths = [
+    ["южная", [0, 20], [0, 80, 11]],
+    ["северная", [0, -20], [0, 80, -11]],
+    ["восточная", [20, 0], [11, 80, 0]],
+    ["западная", [-20, 0], [-11, 80, 0]],
+  ];
+  const halves = paths.map(([, [x, z]]) => reach({ x, y: 80, z }));
+  must(halves.every((seen) => seen.size > 200), `с дорожки видно лишь ${Math.min(...halves.map((seen) => seen.size))} клеток — площадь отрезана`);
+  must(halves.every((seen) => seen.has(cllk(0, 80, 0))), "не с каждого входа можно дойти до центра плиты");
+  must(halves.every((seen) => seen.has(cllk(0, 80, 3))), "берег фонтана доступен не со всех сторон");
+  const altar = halves.filter((seen) => seen.has(cllk(1, 81, -4))).length;
+  must(altar >= 2, `к алтарю можно подойти лишь с ${altar} дорожек`);
+  for (const index in paths) {
+    const [name, , gate] = paths[index];
+    const [x, y, z] = gate;
+    must(stand(x, y, z), `проём ${name} дороги (${x}, ${y}, ${z}) не клетка, где можно стоять`);
+    must(halves[index].has(cllk(x, y, z)), `${name} дорога не приводит к своему проёму (${x}, ${y}, ${z})`);
+  }
+  return `4 входа, ${halves.map((seen) => seen.size).join("/")} достижимых клеток, алтарь с ${altar} сторон`;
 });
 
 check("id блоков и предметов карьера существуют в 1.26.60", () => {

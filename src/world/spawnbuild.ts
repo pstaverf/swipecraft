@@ -5,7 +5,7 @@ import { log } from "../kernel/logger";
 import { lwj, saveWorldJson } from "../kernel/store";
 import { regi } from "../kernel/ticker";
 import { audit, notifyAdmins } from "../security/audit";
-import { lsp } from "./spawn";
+import { builderOnline, lsp } from "./spawn";
 import type { sbm, sbs } from "../types/domain";
 
 const s = CONFIG.spawn;
@@ -35,6 +35,19 @@ const flow = [
   "minecraft:allium",
   "minecraft:cornflower",
   "minecraft:short_grass",
+];
+const CARV = "minecraft:chiseled_polished_blackstone";
+const QURTZ = "minecraft:quartz_bricks";
+const BEAM = "minecraft:smooth_quartz";
+const WARM = "minecraft:shroomlight";
+const CHAIN = "minecraft:copper_chain";
+const ACC = "minecraft:crying_obsidian";
+const cobb = "minecraft:cobbled_deepslate";
+const tall = [
+  "minecraft:sunflower",
+  "minecraft:lilac",
+  "minecraft:rose_bush",
+  "minecraft:peony",
 ];
 const ARCH_HEIGHT = 3;
 const gh = 1;
@@ -74,10 +87,21 @@ export const spawnBlueprint = (): blue[] => {
     [0, 1],
     [0, -1],
   ] as const;
+  const POSTS: [number, number][] = [];
+  for (let dx = -half + 1; dx <= half - 1; dx += 3) {
+    POSTS.push([dx, -(half - 1)], [dx, half - 1]);
+  }
+  for (let dz = -half + 2; dz <= half - 2; dz += 3) {
+    POSTS.push([-(half - 1), dz], [half - 1, dz]);
+  }
+  const cheb = (dx: number, dz: number): number => Math.max(Math.abs(dx), Math.abs(dz));
+
+    const isGate = (dx: number, dz: number): boolean =>
+    (dx === 0 && Math.abs(dz) >= half - 1 - gh) || (dz === 0 && Math.abs(dx) >= half - 1 - gh);
 
     for (let dx = -half; dx <= half; dx += 1) {
     for (let dz = -half; dz <= half; dz += 1) {
-      const rim = Math.abs(dx) === half || Math.abs(dz) === half;
+      const rim = cheb(dx, dz) === half;
       const ligh = (Math.abs(dx) + Math.abs(dz)) % 2 === 0;
       push(lobby.x + dx, fy, lobby.z + dz, rim ? RIM : ligh ? flr : INLAY);
     }
@@ -85,36 +109,114 @@ export const spawnBlueprint = (): blue[] => {
 
     for (let dx = -half + 1; dx <= half - 1; dx += 1) {
     for (let dz = -half + 1; dz <= half - 1; dz += 1) {
-      const onri = Math.abs(dx) === half - 1 || Math.abs(dz) === half - 1;
-      if (!onri) continue;
-      const gate =
-        (dx === 0 && Math.abs(dz) >= half - 1 - gh) || (dz === 0 && Math.abs(dx) >= half - 1 - gh);
-      if (gate) continue;
+      if (cheb(dx, dz) === half - 1) push(lobby.x + dx, fy, lobby.z + dz, CARV);
+    }
+  }
+
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+    for (let step = 1; step <= half - 2; step += 1) {
+      push(lobby.x + dx * step, fy, lobby.z + dz * step, step % 2 === 0 ? QURTZ : INLAY);
+    }
+  }
+
+    for (let dx = -3; dx <= 3; dx += 1) {
+    for (let dz = -3; dz <= 3; dz += 1) {
+      const ring = cheb(dx, dz);
+      if (ring === 2) push(lobby.x + dx, fy, lobby.z + dz, CARV);
+      else if (ring === 3) push(lobby.x + dx, fy, lobby.z + dz, QURTZ);
+    }
+  }
+
+    for (let dx = -half - 2; dx <= half + 2; dx += 1) {
+    for (let dz = -half - 2; dz <= half + 2; dz += 1) {
+      const ring = cheb(dx, dz);
+      if (ring === half) push(lobby.x + dx, fy - 1, lobby.z + dz, RIM);
+      else if (ring === half + 1) push(lobby.x + dx, fy - 1, lobby.z + dz, basi);
+      else if (ring === half + 2) push(lobby.x + dx, fy - 2, lobby.z + dz, cobb);
+    }
+  }
+
+    for (let dx = -half + 1; dx <= half - 1; dx += 1) {
+    for (let dz = -half + 1; dz <= half - 1; dz += 1) {
+      if (cheb(dx, dz) !== half - 1 || isGate(dx, dz)) continue;
       push(lobby.x + dx, fy + 1, lobby.z + dz, RAIL);
     }
   }
 
+    for (const [dx, dz] of POSTS) {
+    if (isGate(dx, dz)) continue;
+    push(lobby.x + dx, fy + 1, lobby.z + dz, pill);
+    push(lobby.x + dx, fy + 2, lobby.z + dz, pill);
+    push(lobby.x + dx, fy + 3, lobby.z + dz, lntr);
+  }
+
     const pillarOffset = half - 2;
-  for (const dx of [-pillarOffset, pillarOffset]) {
-    for (const dz of [-pillarOffset, pillarOffset]) {
-      for (let step = 1; step <= s.pillarHeight; step += 1) {
-        push(lobby.x + dx, fy + step, lobby.z + dz, pill);
-      }
-      push(lobby.x + dx, fy + s.pillarHeight + 1, lobby.z + dz, LAMP);
+  for (const [dx, dz] of [[-pillarOffset, -pillarOffset], [pillarOffset, -pillarOffset], [-pillarOffset, pillarOffset], [pillarOffset, pillarOffset]] as const) {
+    push(lobby.x + dx, fy + 1, lobby.z + dz, CARV);
+    for (let step = 2; step <= s.pillarHeight; step += 1) push(lobby.x + dx, fy + step, lobby.z + dz, pill);
+    push(lobby.x + dx, fy + s.pillarHeight + 1, lobby.z + dz, BEAM);
+    push(lobby.x + dx, fy + s.pillarHeight + 2, lobby.z + dz, LAMP);
+    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      push(lobby.x + dx + ox, fy + s.pillarHeight, lobby.z + dz + oz, RAIL);
+      push(lobby.x + dx + ox, fy + 1, lobby.z + dz + oz, ACC);
     }
   }
-  for (const dx of [-half + 1, half - 1]) {
-    for (const dz of [-half + 1, half - 1]) {
-      for (let step = 1; step <= 3; step += 1) push(lobby.x + dx, fy + step, lobby.z + dz, pill);
-      push(lobby.x + dx, fy + 4, lobby.z + dz, cold);
+
+    for (const [ax, az] of AXES) {
+    for (const side of [-2, 2]) {
+      const [px, pz] = edge(ax, az, half - 2, side);
+      push(px, fy + 1, pz, CARV);
+      for (let step = 2; step <= 4; step += 1) push(px, fy + step, pz, pill);
+      push(px, fy + 5, pz, BEAM);
+      push(px, fy + 6, pz, WARM);
     }
+  }
+
+    for (const dx of [-half + 1, half - 1]) {
+    for (const dz of [-half + 1, half - 1]) {
+      for (let step = 1; step <= s.pillarHeight + 2; step += 1) {
+        push(lobby.x + dx, fy + step, lobby.z + dz, step === 1 ? CARV : step === s.pillarHeight + 2 ? BEAM : pill);
+      }
+      push(lobby.x + dx, fy + s.pillarHeight + 3, lobby.z + dz, LAMP);
+      for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (Math.abs(dx + ox) > half - 1 || Math.abs(dz + oz) > half - 1) continue;
+        push(lobby.x + dx + ox, fy + s.pillarHeight - 1, lobby.z + dz + oz, RAIL);
+      }
+    }
+  }
+
+    for (let step = 1; step <= 2; step += 1) {
+    const wy = fy + s.pillarHeight + step;
+    for (const [ax, az] of AXES) {
+      if (ax === 0) {
+        for (let dx = -half + 2; dx <= half - 2; dx += 1) {
+          push(lobby.x + dx, wy, lobby.z + az * (half - 1), step === 1 ? BEAM : CARV);
+        }
+      } else {
+        for (let dz = -half + 2; dz <= half - 2; dz += 1) {
+          push(lobby.x + ax * (half - 1), wy, lobby.z + dz, step === 1 ? BEAM : CARV);
+        }
+      }
+    }
+  }
+  for (const [dx, dz] of POSTS) {
+    if (cheb(dx, dz) !== half - 1) continue;
+    push(lobby.x + dx, fy + s.pillarHeight - 1, lobby.z + dz, CHAIN);
+    push(lobby.x + dx, fy + s.pillarHeight - 2, lobby.z + dz, lntr);
   }
 
     for (const [ax, az] of AXES) {
     for (let step = 1; step <= s.pathLength; step += 1) {
       for (const side of [-1, 0, 1]) {
         const [x, z] = edge(ax, az, half + step, side);
-        push(x, fy, z, PATH);
+        push(x, fy, z, side === 0 && step % 2 === 0 ? INLAY : PATH);
+      }
+    }
+    for (let step = 2; step <= s.pathLength; step += 4) {
+      for (const side of [-2, 2]) {
+        const [x, z] = edge(ax, az, half + step, side);
+        push(x, fy + 1, z, pill);
+        push(x, fy + 2, z, lntr);
       }
     }
   }
@@ -123,16 +225,17 @@ export const spawnBlueprint = (): blue[] => {
     for (const side of [-2, 2]) {
       for (let step = 1; step <= ARCH_HEIGHT; step += 1) {
         const [x, z] = edge(ax, az, half - 1, side);
-        push(x, fy + step, z, pill);
+        push(x, fy + step, z, step === 1 ? CARV : pill);
       }
       const [top, topZ] = edge(ax, az, half - 1, side);
       push(top, fy + ARCH_HEIGHT + 2, topZ, lntr);
     }
     for (let side = -2; side <= 2; side += 1) {
       const [x, z] = edge(ax, az, half - 1, side);
-      push(x, fy + ARCH_HEIGHT + 1, z, ARCH);
+      push(x, fy + ARCH_HEIGHT + 1, z, Math.abs(side) === 2 ? CARV : BEAM);
     }
-        for (const along of [half + Math.ceil(s.pathLength / 2), half + s.pathLength]) {
+    push(...edge(ax, az, half - 1, 0), fy + ARCH_HEIGHT + 2, ACC);
+    for (const along of [half + Math.ceil(s.pathLength / 2), half + s.pathLength]) {
       const [x, z] = edge(ax, az, along, 2);
       push(x, fy + 1, z, pill);
       push(x, fy + 2, z, lntr);
@@ -140,25 +243,40 @@ export const spawnBlueprint = (): blue[] => {
   }
 
     const fountain = { x: lobby.x, z: lobby.z + 6 };
-  for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) push(fountain.x + dx, fy, fountain.z + dz, wate);
-  }
   for (let dx = -2; dx <= 2; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
-      if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
-      push(fountain.x + dx, fy + 1, fountain.z + dz, basi);
+      if (Math.abs(dx) === 2 || Math.abs(dz) === 2) {
+        push(fountain.x + dx, fy + 1, fountain.z + dz, cheb(dx, dz) === 2 ? CARV : basi);
+        continue;
+      }
+      push(fountain.x + dx, fy, fountain.z + dz, wate);
+      push(fountain.x + dx, fy - 1, fountain.z + dz, dx === 0 && dz === 0 ? LAMP : cobb);
     }
   }
-  push(fountain.x, fy - 1, fountain.z, LAMP);
+  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+    push(fountain.x + dx * 2, fy + 2, fountain.z + dz * 2, lntr);
+  }
+
+    for (let dz = 8; dz <= half - 2; dz += 1) {
+    push(lobby.x, fy, lobby.z + dz, wate);
+    push(lobby.x, fy - 1, lobby.z + dz, cobb);
+    for (const side of [-1, 1]) {
+      push(lobby.x + side, fy, lobby.z + dz, basi);
+      push(lobby.x + side, fy + 1, lobby.z + dz, RAIL);
+    }
+  }
 
     let flower = 0;
   for (const [bx, bz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]] as const) {
-    for (let dx = -1; dx <= 1; dx += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        const cros = Math.abs(dx) + Math.abs(dz) <= 1;
-        const typeId = cros ? flow[flower++ % flow.length] : plan;
-        push(lobby.x + bx + dx, fy + 1, lobby.z + bz + dz, typeId);
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let dz = -2; dz <= 2; dz += 1) {
+        const ring = cheb(dx, dz);
+        if (ring === 2) push(lobby.x + bx + dx, fy + 1, lobby.z + bz + dz, plan);
+        else push(lobby.x + bx + dx, fy + 1, lobby.z + bz + dz, flow[flower++ % flow.length]);
       }
+    }
+    for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]] as const) {
+      push(lobby.x + bx + dx, fy + 2, lobby.z + bz + dz, tall[flower++ % tall.length]);
     }
   }
 
@@ -166,7 +284,7 @@ export const spawnBlueprint = (): blue[] => {
   const alta = lobby.z - 4;
   for (let dx = -1; dx <= 1; dx += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
-      push(altarX + dx, fy + 1, alta + dz, DAIS);
+      push(altarX + dx, fy + 1, alta + dz, dx === 0 && dz === 0 ? DAIS : CARV);
     }
   }
   push(altarX, fy + 2, alta, mb);
@@ -174,6 +292,21 @@ export const spawnBlueprint = (): blue[] => {
     for (const dz of [-1, 1]) push(altarX + dx, fy + 2, alta + dz, lntr);
   }
 
+    const dome = [-2, 2];
+  for (const dx of dome) {
+    for (const dz of dome) {
+      for (let step = 1; step <= ARCH_HEIGHT; step += 1) push(altarX + dx, fy + step, alta + dz, pill);
+      push(altarX + dx, fy + ARCH_HEIGHT + 1, alta + dz, CARV);
+      push(altarX + dx, fy + ARCH_HEIGHT + 2, alta + dz, lntr);
+    }
+  }
+  for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dz = -2; dz <= 2; dz += 1) {
+      if (cheb(dx, dz) === 2) push(altarX + dx, fy + ARCH_HEIGHT + 2, alta + dz, BEAM);
+    }
+  }
+  push(altarX, fy + ARCH_HEIGHT + 2, alta, CHAIN);
+  push(altarX, fy + ARCH_HEIGHT + 3, alta, WARM);
   cch = cells;
   clln = undefined;
   return cells;
@@ -225,6 +358,14 @@ export const spawnBlueprintCellAt = (x: number, y: number, z: number): blue | un
   return clln.get(`${Math.floor(x)}:${Math.floor(y)}:${Math.floor(z)}`);
 };
 
+export const cellOf = (x: number, y: number, z: number): string => `${Math.floor(x)}:${Math.floor(y)}:${Math.floor(z)}`;
+
+export const isBlueprintCell = (location: { x?: number; y?: number; z?: number } | Vector3): boolean => {
+  const spot = location as Vector3;
+  if (typeof spot?.x !== "number" || typeof spot?.y !== "number" || typeof spot?.z !== "number") return false;
+  return spawnBlueprintCellAt(spot.x, spot.y, spot.z) !== undefined;
+};
+
 export const ismb = (block: { typeId?: string; x?: number; y?: number; z?: number }): boolean => {
   if (block?.typeId !== mb) return false;
   const spot = spawnMenuBlockLocation();
@@ -248,6 +389,8 @@ const state: sbs = {
 };
 
 let pendingPins: blue[] = [];
+
+export const spawnBuildBusy = (): boolean => state.running;
 
 let dirty = false;
 
@@ -389,6 +532,7 @@ export const spawnBuildTick = (): void => {
 export const checkSpawnIntegrity = (
   force = false,
 ): { checked: number; missing: number; foreign: number; pinned: number } => {
+  if (!force && builderOnline()) return { checked: 0, missing: state.missing, foreign: state.foreign, pinned: 0 };
   const blueprint = spawnBlueprint();
   const clearCells = spawnClearCells();
   const samp = Math.min(s.sampleCells, blueprint.length);

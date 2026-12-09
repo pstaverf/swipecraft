@@ -16,7 +16,7 @@ PvP-анархия для Minecraft Bedrock **26.60+** (iPhone / Android, без
 | 7 | Моды мира: авто-шахта (карьер) и сборщик спавна с алтарём меню | готово → `docs/WORLD-MODS.md`, `src/world/quarry.ts`, `src/world/spawnbuild.ts` |
 | 8 | Моды мира: зачарованные тотемы (обряд за ₡+изумруды, спасение ценой заряда) | готово → `docs/WORLD-MODS.md` §3, `src/world/totems.ts` |
 | 9 | Защита спавна (ломать нельзя никому), нарядный лобби-спавн, ранги из кейсов и таблица статуса | готово → `docs/WORLD-MODS.md` §2, `docs/META.md` §6, `src/world/spawn.ts`, `src/meta/ranks.ts`, `src/ui/hud.ts` |
-| 10 | Стресс/фазз-прогон мета-слоя: мок Script API, 134 стаб-проверки, 23 инварианта soak | готово → `docs/QA-SOAK.md`, `tools/stability/`, `tools/soak/` |
+| 10 | Стресс/фазз-прогон мета-слоя: мок Script API, 136 стаб-проверок, 23 проверки эмуляции игровых сессий, 23 инварианта soak | готово → `docs/QA-SOAK.md`, `tools/stability/`, `tools/sim/`, `tools/soak/` |
 | 11 | Код без комментариев: объяснения вынесены в `docs/INTERNALS.md`, имена сокращены | готово → `docs/INTERNALS.md` |
 
 ## Установка
@@ -32,7 +32,8 @@ bash deploy/check-ports.sh --remote <ПУБЛИЧНЫЙ_IP>
 ```bash
 npm ci
 npm run check         # tsc --noEmit по @minecraft/server 2.11.0
-npm run stability     # 134 headless-проверки мета-слоя, UI, команд, модов мира и таблицы статуса на моке Script API
+npm run stability     # 136 headless-проверок мета-слоя, UI, команд, модов мира и таблицы статуса на моке Script API
+npm run sim           # 23 проверки эмуляции реальных игроков: сессии, гриферство, поршни/взрывы/мобы, переподключения, 400 случайных действий
 npm run soak          # стресс/фазз: до 60 игроков, 23 инварианта состояния после каждого раунда (docs/QA-SOAK.md)
 npm run check:deploy  # 18 проверок скриптов деплоя на временной «установке» в /tmp, без root
 npm run build         # esbuild -> packs/behavior_pack/scripts/main.js

@@ -112,9 +112,11 @@ const blockAt = (location) => {
   const bloc = { container: bc, size: 27 };
   const key = `${x}:${y}:${z}`;
   const haza = state.hazardAt.has(key);
-  const override = state.blockOverrides.get(key);
-  const air = override !== undefined ? override === "minecraft:air" : y > state.groundY;
-  const typeId = haza ? "minecraft:lava" : (override ?? (air ? "minecraft:air" : y === state.groundY ? "minecraft:grass" : "minecraft:stone"));
+  const raw = state.blockOverrides.get(key);
+  const over = raw && typeof raw === "object" ? raw.id : raw;
+  const air = over !== undefined ? over === "minecraft:air" : y > state.groundY;
+  const typeId = haza ? "minecraft:lava" : (over ?? (air ? "minecraft:air" : y === state.groundY ? "minecraft:grass" : "minecraft:stone"));
+  const states = raw && typeof raw === "object" ? raw.states : undefined;
   return {
     x,
     y,
@@ -131,9 +133,13 @@ const blockAt = (location) => {
                   const id = perm?.type ?? perm?.id ?? perm;
       state.blockOverrides.set(key, typeof id === "string" ? id : "minecraft:air");
     },
-    getPermutation: () => ({ typeId, getState: () => ({}), getAllStates: () => ({}) }),
-    getState: () => ({}),
-    setState: () => {},
+    getPermutation: () => ({ typeId, getState: (name) => states?.[name], getAllStates: () => ({ ...states }) }),
+    permutation: { typeId, getState: (name) => states?.[name], getAllStates: () => ({ ...states }) },
+    getState: (name) => states?.[name],
+    setState: (name, value) => {
+      if (!states) return;
+      states[name] = value;
+    },
     getComponent: (id) => (id === "minecraft:inventory" ? bloc : undefined),
     getContainer: () => bc,
     dimension: da(state.dimensionId),
@@ -352,6 +358,7 @@ const me = (typeId, location, dimension, hm = 20, prototype = enti.prototype) =>
   entity._health = ho(entity, hm);
   make(entity);
   state.entities.push(entity);
+  rgst.get("after:entitySpawn")?.dispatch({ entity, cause: entity._cause ?? "spawned" });
   return entity;
 };
 
@@ -418,8 +425,9 @@ export const makePlayer = (id, name, location = { x: 0, y: 71, z: 0 }) => {
 };
 
 export const removePlayer = (player) => {
-  const index = state.players.indexOf(player);
-  if (index >= 0) state.players.splice(index, 1);
+  for (let index = state.players.length - 1; index >= 0; index -= 1) {
+    if (state.players[index] === player || state.players[index]?.id === player?.id) state.players.splice(index, 1);
+  }
   rgst.get("after:playerLeave")?.dispatch({ playerId: player.id, playerName: player.name, isClientLeft: true });
 };
 
@@ -579,6 +587,23 @@ export const breakBlock = (player, location) => {
 
 export const placeBlock = (player, location, typeId = "minecraft:cobblestone") => {
   const key = `${Math.floor(location.x)}:${Math.floor(location.y)}:${Math.floor(location.z)}`;
+  const container = player?.getComponent?.("minecraft:inventory")?.container;
+  let took = -1;
+  if (container) {
+    for (let index = 0; index < container.size; index += 1) {
+      if (container.getItem(index)?.typeId === typeId) {
+        took = index;
+        break;
+      }
+    }
+  }
+  const creative = player?.gameMode === "creative" || player?.gameMode === 1;
+  if (container && took < 0 && !creative) return { placed: blockAt(location).typeId, skipped: "no-item" };
+  if (took >= 0) {
+    const stack = container.getItem(took);
+    if (stack.amount > 1) container.setItem(took, new isa(stack.typeId, stack.amount - 1));
+    else container.setItem(took, undefined);
+  }
   state.blockOverrides.set(key, typeId);
   const block = blockAt(location);
   rgst.get("after:playerPlaceBlock")?.dispatch({ block, dimension: player.dimension, player, headLocation: { ...location } });
@@ -605,6 +630,145 @@ export const explode = (at, options = {}) => {
   const surv = event.cancel ? [] : impa;
   for (const block of surv) state.blockOverrides.set(`${block.x}:${block.y}:${block.z}`, "minecraft:air");
   return { cancelled: event.cancel, destroyed: surv.map((block) => ({ x: block.x, y: block.y, z: block.z })) };
+};
+
+const bky = (x, y, z) => `${Math.floor(x)}:${Math.floor(y)}:${Math.floor(z)}`;
+
+export const setBlock = (location, typeId, states) => {
+  const key = bky(location.x, location.y, location.z);
+  state.blockOverrides.set(key, states ? { id: typeId, states: { ...states } } : typeId);
+  return blockAt({ x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) });
+};
+
+export const typeAt = (location) => blockAt(location).typeId;
+
+export const blockAtWorld = blockAt;
+
+const DIRECTIONS = {
+  up: [0, 1, 0],
+  down: [0, -1, 0],
+  north: [0, 0, -1],
+  south: [0, 0, 1],
+  west: [-1, 0, 0],
+  east: [1, 0, 0],
+};
+
+const faceOf = (cell) => {
+  const raw = state.blockOverrides.get(bky(cell.x, cell.y, cell.z));
+  const facing = raw && typeof raw === "object" ? raw.states?.facing : undefined;
+  return DIRECTIONS[facing] ?? null;
+};
+
+export const placePiston = (location, facing = "up", options = {}) =>
+  setBlock({ x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) },
+    options.sticky ? "minecraft:sticky_piston" : "minecraft:piston", { facing });
+
+export const pistonActivate = (location, options = {}) => {
+  const head = { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) };
+  const dir = options.direction ? DIRECTIONS[options.direction] : faceOf(head);
+  const piston = blockAt(head);
+  if (!dir) return { pushed: 0, error: "no-facing" };
+  const arm = { x: head.x + dir[0], y: head.y + dir[1], z: head.z + dir[2] };
+  const column = [];
+  for (let step = 1; step <= 12; step += 1) {
+    const cell = { x: arm.x + dir[0] * step, y: arm.y + dir[1] * step, z: arm.z + dir[2] * step };
+    const key = bky(cell.x, cell.y, cell.z);
+    const raw = state.blockOverrides.get(key);
+    const over = raw && typeof raw === "object" ? raw.id : raw;
+    const solid = over !== undefined ? over !== "minecraft:air" : cell.y <= state.groundY;
+    if (!solid) break;
+    column.push(cell);
+  }
+  const moved = column.length;
+  const destroyed = column[moved - 1];
+  for (let index = moved - 1; index >= 0; index -= 1) {
+    const src = column[index];
+    const dst = { x: src.x + dir[0], y: src.y + dir[1], z: src.z + dir[2] };
+    const raw = state.blockOverrides.get(bky(src.x, src.y, src.z));
+    const over = raw && typeof raw === "object" ? raw.id : raw;
+    state.blockOverrides.set(bky(dst.x, dst.y, dst.z), over ?? typeAt(src));
+    state.blockOverrides.set(bky(src.x, src.y, src.z), "minecraft:air");
+  }
+  state.blockOverrides.set(bky(arm.x, arm.y, arm.z), { id: "minecraft:piston_arm_collision", states: { facing: options.direction ?? null } });
+  rgst.get("after:pistonActivate")?.dispatch({
+    block: piston,
+    dimension: da(state.dimensionId),
+    isExpanding: true,
+    piston: {
+      isMoving: false,
+      state: "extended",
+      getAttachedBlocks: () => column.map((cell) => blockAt(cell)),
+      getAttachedBlocksLocations: () => column.map((cell) => ({ ...cell })),
+    },
+  });
+  return { pushed: moved, arm, destroyed: destroyed ? { ...destroyed } : undefined };
+};
+
+export const pistonRetract = (location, options = {}) => {
+  const head = { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) };
+  const dir = options.direction ? DIRECTIONS[options.direction] : faceOf(head);
+  const piston = blockAt(head);
+  if (dir) {
+    const arm = { x: head.x + dir[0], y: head.y + dir[1], z: head.z + dir[2] };
+    state.blockOverrides.set(bky(arm.x, arm.y, arm.z), "minecraft:air");
+  }
+  rgst.get("after:pistonActivate")?.dispatch({
+    block: piston,
+    dimension: da(state.dimensionId),
+    isExpanding: false,
+    piston: { isMoving: false, state: "retracted", getAttachedBlocks: () => [], getAttachedBlocksLocations: () => [] },
+  });
+  return { retracted: true };
+};
+
+export const blockExplode = (location, options = {}) => {
+  const cell = { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) };
+  const block = blockAt(cell);
+  const was = block.typeId;
+  state.blockOverrides.set(bky(cell.x, cell.y, cell.z), "minecraft:air");
+  rgst.get("after:blockExplode")?.dispatch({
+    block,
+    dimension: da(options.dimensionId ?? state.dimensionId),
+    explodedBlockPermutation: { typeId: was, type: { id: was } },
+    source: options.source,
+  });
+  return { was, now: blockAt(cell).typeId };
+};
+
+export const tripWire = (location, entities = [], options = {}) => {
+  const cell = { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) };
+  const block = blockAt(cell);
+  setBlock(cell, "minecraft:trip_wire", { attached: true, powered: options.powered === true });
+  rgst.get("after:tripWireTrip")?.dispatch({
+    block,
+    dimension: da(state.dimensionId),
+    sources: entities,
+    isPowered: options.powered === true,
+  });
+  return { tripped: entities.length > 0, powered: options.powered === true };
+};
+
+export const pressPlate = (location, entity, options = {}) => {
+  const cell = { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) };
+  const block = blockAt(cell);
+  const power = options.push === false ? 0 : 15;
+  setBlock(cell, block.typeId === "minecraft:air" ? "minecraft:stone_pressure_plate" : block.typeId, {
+    redstone_power: power,
+  });
+  rgst.get(options.push === false ? "after:pressurePlatePop" : "after:pressurePlatePush")?.dispatch({
+    block,
+    dimension: da(state.dimensionId),
+    source: entity,
+    redstonePower: power,
+    previousRedstonePower: options.push === false ? 15 : 0,
+  });
+  return { power };
+};
+
+export const griefMob = (typeId, location, cause = "spawned") => {
+  const entity = me(typeId, { x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z) }, da(state.dimensionId), 20);
+  entity._cause = cause;
+  return entity;
 };
 
 export const useItem = (player, itemStack) => {
